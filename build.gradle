@@ -1,0 +1,38 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.78'
+}
+
+version = project.mod_version
+group = project.mod_group
+
+base {
+    archivesName = project.mod_id
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+}
+
+repositories {
+    mavenCentral()
+}
+
+neoForge {
+    version = project.neo_version
+
+    runs {
+        client { client() }
+        server { server() }
+    }
+
+    mods {
+        "${project.mod_id}" { sourceSet sourceSets.main }
+    }
+}
+
+dependencies {
+    compileOnly files('libs/createbigcannons-5.11.7+mc.1.21.1.jar')
+    compileOnly files('libs/sable-neoforge-1.21.1-2.0.6.jar')
+    compileOnly files('libs/sable-companion-common-1.21.1-1.6.0.jar')
+}

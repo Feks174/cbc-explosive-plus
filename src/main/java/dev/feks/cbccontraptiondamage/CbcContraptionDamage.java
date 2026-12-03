@@ -1,0 +1,106 @@
+package dev.feks.cbccontraptiondamage;
+
+import com.electronwill.nightconfig.core.Config;
+import com.mojang.logging.LogUtils;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.neoforge.event.ModConfigEvent;
+import org.slf4j.Logger;
+
+import java.util.List;
+
+/**
+ * Принудительно выставляет настройки Create Big Cannons при каждой загрузке
+ * и перезагрузке серверного конфига:
+ *  - munitions.damageRestriction = ALL_DAMAGE  (урон по всему)
+ *  - cannons.bigCannonRecoilScale = 0          (отдача больших пушек выключена)
+ *  - cannons.autocannonRecoilScale = 0         (отдача автопушек выключена)
+ * Плюс добавляет урон контрапшенам (Sable-физика) через mixin'ы:
+ *  - сплэш-урон от взрывов рядом (vanilla Explosion.finalizeExplosion);
+ *  - урон при прямом попадании снаряда (CBC SableCompat.impactContraption).
+ * Оригинальный jar CBC не изменяется.
+ */
+@Mod(CbcContraptionDamage.MOD_ID)
+public final class CbcContraptionDamage {
+
+    public static final String MOD_ID = "cbccontraptiondamage";
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final String TARGET_MOD = "createbigcannons";
+
+    public CbcContraptionDamage(IEventBus modEventBus) {
+        modEventBus.addListener(this::onLoading);
+        modEventBus.addListener(this::onReloading);
+    }
+
+    private void onLoading(ModConfigEvent.Loading event) {
+        apply(event.getConfig());
+    }
+
+    private void onReloading(ModConfigEvent.Reloading event) {
+        apply(event.getConfig());
+    }
+
+    private static void apply(ModConfig config) {
+        if (!TARGET_MOD.equals(config.getModId()) || config.getType() != ModConfig.Type.SERVER)
+            return;
+
+        ModConfigSpec spec = config.getSpec();
+        boolean changed = false;
+        changed |= force(spec, List.of("munitions", "damageRestriction"), "ALL_DAMAGE");
+        changed |= force(spec, List.of("cannons", "bigCannonRecoilScale"), 0.0);
+        changed |= force(spec, List.of("cannons", "autocannonRecoilScale"), 0.0);
+
+        if (changed) {
+            spec.save();
+            LOGGER.info("[CBC Contraption Damage] enforced: damageRestriction=ALL_DAMAGE, bigCannonRecoilScale=0, autocannonRecoilScale=0");
+        }
+    }
+
+    private static boolean force(ModConfigSpec spec, List<String> path, Object desired) {
+        return walk(spec.getValues().valueMap().values(), path, desired);
+    }
+
+    private static boolean walk(Iterable<Object> values, List<String> path, Object desired) {
+        for (Object entry : values) {
+            if (entry instanceof Config nested) {
+                if (walk(nested.valueMap().values(), path, desired))
+                    return true;
+            } else if (entry instanceof ModConfigSpec.ConfigValue<?> value) {
+                if (!value.getPath().equals(path))
+                    continue;
+                Object converted = convert(value.get(), desired);
+                if (!converted.equals(value.get())) {
+                    @SuppressWarnings("unchecked")
+                    ModConfigSpec.ConfigValue<Object> raw = (ModConfigSpec.ConfigValue<Object>) value;
+                    raw.set(converted);
+                    LOGGER.info("[CBC Contraption Damage] set {} = {}", String.join(".", path), converted);
+                }
+                return true;
+            }
+        }
+        LOGGER.warn("[CBC Contraption Damage] key {} not found in config", String.join(".", path));
+        return false;
+    }
+
+    private static Object convert(Object current, Object desired) {
+        if (current instanceof Enum<?> enumValue)
+            return Enum.valueOf(enumValue.getDeclaringClass(), desired.toString());
+        if (current instanceof Double)
+            return ((Number) toNumber(desired)).doubleValue();
+        if (current instanceof Float)
+            return ((Number) toNumber(desired)).floatValue();
+        if (current instanceof Integer)
+            return ((Number) toNumber(desired)).intValue();
+        if (current instanceof Long)
+            return ((Number) toNumber(desired)).longValue();
+        if (current instanceof Boolean)
+            return Boolean.parseBoolean(desired.toString());
+        return desired;
+    }
+
+    private static Number toNumber(Object value) {
+        return value instanceof Number number ? number : Double.parseDouble(value.toString());
+    }
+}

@@ -1,0 +1,28 @@
+package dev.feks.cbccontraptiondamage.mixin;
+
+import dev.feks.cbccontraptiondamage.ContraptionDamageHandler;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.HitResult;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import rbasamoyai.createbigcannons.compat.sable.SableCompat;
+
+/**
+ * Прямое попадание снаряда по физической постройке. CBC вызывает
+ * SableCompat.impactContraption при каждом импакте снаряда по контрапшену,
+ * но сам только толкает постройку (импульс). Координаты hitResult здесь уже
+ * в plot-пространстве саблевела — вокруг точки попадания разрушаем небольшую
+ * сферу блоков.
+ */
+@Mixin(value = SableCompat.class, remap = false)
+public abstract class SableImpactMixin {
+
+    @Inject(method = "impactContraption", at = @At("TAIL"), remap = false)
+    private static void cbccontraptiondamage$directHitDamage(Level level, HitResult hitResult, CallbackInfo ci) {
+        if (!(level instanceof ServerLevel serverLevel))
+            return;
+        ContraptionDamageHandler.applyImpact(serverLevel, hitResult.getLocation());
+    }
+}
