@@ -9,6 +9,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import rbasamoyai.createbigcannons.compat.sable.SableCompat;
+import rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile;
+import rbasamoyai.createbigcannons.munitions.ProjectileContext;
 
 /**
  * Прямое попадание снаряда по физической постройке. CBC вызывает
@@ -21,7 +23,9 @@ import rbasamoyai.createbigcannons.compat.sable.SableCompat;
 public abstract class SableImpactMixin {
 
     @Inject(method = "impactContraption", at = @At("TAIL"), remap = false)
-    private static void cbccontraptiondamage$directHitDamage(Level level, HitResult hitResult, CallbackInfo ci) {
+    private static void cbccontraptiondamage$directHitDamage(Level level, HitResult hitResult,
+                                                             AbstractCannonProjectile.ImpactResult impactResult,
+                                                             ProjectileContext projectileContext, CallbackInfo ci) {
         if (!(level instanceof ServerLevel serverLevel))
             return;
         ContraptionDamageHandler.applyImpact(serverLevel, hitResult.getLocation());
