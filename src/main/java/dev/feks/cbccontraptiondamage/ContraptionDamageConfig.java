@@ -17,6 +17,8 @@ public final class ContraptionDamageConfig {
     public static final ModConfigSpec.DoubleValue DIRECT_HIT_RADIUS;
     public static final ModConfigSpec.DoubleValue DIRECT_HIT_MULTIPLIER;
 
+    public static final ModConfigSpec.BooleanValue DEBUG_LOGGING;
+
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
 
@@ -51,6 +53,12 @@ public final class ContraptionDamageConfig {
         DIRECT_HIT_MULTIPLIER = builder
                 .comment("Damage strength multiplier for direct hits")
                 .defineInRange("multiplier", 1.0, 0.0, 10.0);
+        builder.pop();
+
+        builder.push("debug");
+        DEBUG_LOGGING = builder
+                .comment("Log explosion/impact processing details to the game log for troubleshooting")
+                .define("logging", false);
         builder.pop();
 
         SPEC = builder.build();
