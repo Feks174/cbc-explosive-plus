@@ -64,6 +64,26 @@ public final class ContraptionDamageHandler {
         double effectiveRadius = radius + 2.0;
         applyToSableSubLevels(level, center, effectiveRadius);
         applyToCreateContraptions(level, center, effectiveRadius);
+        chainDetonateNearbyCarts(level, center);
+    }
+
+    /**
+     * Принцип бомбы: взрыв-взрыватель (блок динамита) детонирует, вагонетки
+     * "подхватывают" его и взрываются сами. Взрыв вагонетки, находящейся в
+     * физизированном состоянии (на рельсах физической постройки), может не
+     * доходить до блоков постройки, поэтому урон от цепного подрыва применяется
+     * сразу в точке взрыва-взрывателя: его координаты заведомо корректны, потому
+     * что сам этот взрыв наносит урон штатно. Чем больше вагонеток рядом, тем
+     * сильнее волна.
+     */
+    private static void chainDetonateNearbyCarts(ServerLevel level, Vec3 center) {
+        List<MinecartTNT> carts = level.getEntitiesOfClass(MinecartTNT.class,
+                AABB.ofSize(center, MINECART_SCAN_RADIUS * 2.0, MINECART_SCAN_RADIUS * 2.0, MINECART_SCAN_RADIUS * 2.0));
+        if (carts.isEmpty())
+            return;
+        float blast = (float) Math.min(64.0, MINECART_BASE_BLAST_RADIUS + MINECART_BONUS_PER_CART * (carts.size() - 1)) + 2.0f;
+        applyToSableSubLevels(level, center, blast);
+        applyToCreateContraptions(level, center, blast);
     }
 
     public static void applyImpact(ServerLevel level, Vec3 plotPos) {
