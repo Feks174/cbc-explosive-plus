@@ -6,8 +6,8 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
-import net.neoforged.neoforge.event.ModConfigEvent;
 import org.slf4j.Logger;
 
 import java.util.List;
@@ -31,7 +31,7 @@ public final class CbcContraptionDamage {
     private static final String TARGET_MOD = "createbigcannons";
 
     public CbcContraptionDamage(IEventBus modEventBus, ModContainer modContainer) {
-        modContainer.registerConfig(ModConfig.Type.SERVER, Config.SPEC);
+        modContainer.registerConfig(ModConfig.Type.SERVER, ContraptionDamageConfig.SPEC);
         modEventBus.addListener(this::onLoading);
         modEventBus.addListener(this::onReloading);
     }
@@ -47,10 +47,10 @@ public final class CbcContraptionDamage {
     private static void apply(ModConfig config) {
         if (!TARGET_MOD.equals(config.getModId()) || config.getType() != ModConfig.Type.SERVER)
             return;
-        if (!Config.SPEC.isLoaded() || !Config.COMBAT_SETTINGS_ENABLED.get())
+        if (!ContraptionDamageConfig.SPEC.isLoaded() || !ContraptionDamageConfig.COMBAT_SETTINGS_ENABLED.get())
             return;
 
-        ModConfigSpec spec = config.getSpec();
+        ModConfigSpec spec = (ModConfigSpec) config.getSpec();
         boolean changed = false;
         changed |= force(spec, List.of("munitions", "damageRestriction"), "ALL_DAMAGE");
         changed |= force(spec, List.of("cannons", "bigCannonRecoilScale"), 0.0);

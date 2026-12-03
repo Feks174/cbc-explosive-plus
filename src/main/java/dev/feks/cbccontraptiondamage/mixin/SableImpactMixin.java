@@ -2,6 +2,7 @@ package dev.feks.cbccontraptiondamage.mixin;
 
 import dev.feks.cbccontraptiondamage.ContraptionDamageHandler;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.HitResult;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

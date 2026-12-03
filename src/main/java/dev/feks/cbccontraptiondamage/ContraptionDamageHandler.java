@@ -36,13 +36,13 @@ public final class ContraptionDamageHandler {
     public static void applyExplosion(ServerLevel level, Vec3 center, float radius) {
         if (radius <= 0)
             return;
-        if (!Config.SPEC.isLoaded() || !Config.SPLASH_ENABLED.get())
+        if (!ContraptionDamageConfig.SPEC.isLoaded() || !ContraptionDamageConfig.SPLASH_ENABLED.get())
             return;
         ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
         if (container == null)
             return;
-        double multiplier = Config.SPLASH_MULTIPLIER.get();
-        int maxBlocks = Config.SPLASH_MAX_BLOCKS.get();
+        double multiplier = ContraptionDamageConfig.SPLASH_MULTIPLIER.get();
+        int maxBlocks = ContraptionDamageConfig.SPLASH_MAX_BLOCKS.get();
         for (SubLevel subLevel : container.getAllSubLevels()) {
             if (subLevel.isRemoved())
                 continue;
@@ -57,13 +57,13 @@ public final class ContraptionDamageHandler {
     }
 
     public static void applyImpact(ServerLevel level, Vec3 plotPos) {
-        if (!Config.SPEC.isLoaded() || !Config.DIRECT_HIT_ENABLED.get())
+        if (!ContraptionDamageConfig.SPEC.isLoaded() || !ContraptionDamageConfig.DIRECT_HIT_ENABLED.get())
             return;
         SubLevel subLevel = Sable.HELPER.getContaining(level, plotPos);
         if (subLevel == null || subLevel.isRemoved())
             return;
-        damageSphere(level, subLevel.getPlot(), plotPos, Config.DIRECT_HIT_RADIUS.get(),
-                Config.DIRECT_HIT_MULTIPLIER.get(), 200);
+        damageSphere(level, subLevel.getPlot(), plotPos, ContraptionDamageConfig.DIRECT_HIT_RADIUS.get(),
+                ContraptionDamageConfig.DIRECT_HIT_MULTIPLIER.get(), 200);
     }
 
     private static void damageSphere(ServerLevel level, LevelPlot plot, Vec3 center, double radius,

@@ -2,7 +2,7 @@ package dev.feks.cbccontraptiondamage;
 
 import net.neoforged.neoforge.common.ModConfigSpec;
 
-public final class Config {
+public final class ContraptionDamageConfig {
 
     public static final ModConfigSpec SPEC;
 
@@ -52,6 +52,6 @@ public final class Config {
         SPEC = builder.build();
     }
 
-    private Config() {
+    private ContraptionDamageConfig() {
     }
 }
