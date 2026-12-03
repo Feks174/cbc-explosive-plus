@@ -42,6 +42,7 @@ public final class ContraptionDamageHandler {
         if (container == null)
             return;
         double multiplier = ContraptionDamageConfig.SPLASH_MULTIPLIER.get();
+        double effectiveRadius = radius + Math.max(0.0, ContraptionDamageConfig.SPLASH_RADIUS_BONUS.get());
         int maxBlocks = ContraptionDamageConfig.SPLASH_MAX_BLOCKS.get();
         for (SubLevel subLevel : container.getAllSubLevels()) {
             if (subLevel.isRemoved())
@@ -49,10 +50,10 @@ public final class ContraptionDamageHandler {
             LevelPlot plot = subLevel.getPlot();
             Vec3 local = subLevel.logicalPose().transformPositionInverse(center);
             if (local.distanceToSqr(center) < 1.0E-4) {
-                damageSphere(level, plot, center, radius, multiplier, maxBlocks);
+                damageSphere(level, plot, center, effectiveRadius, multiplier, maxBlocks);
             } else {
-                damageSphere(level, plot, center, radius, multiplier, maxBlocks);
-                damageSphere(level, plot, local, radius, multiplier, maxBlocks);
+                damageSphere(level, plot, center, effectiveRadius, multiplier, maxBlocks);
+                damageSphere(level, plot, local, effectiveRadius, multiplier, maxBlocks);
             }
         }
     }

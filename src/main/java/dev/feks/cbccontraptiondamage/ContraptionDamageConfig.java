@@ -10,6 +10,7 @@ public final class ContraptionDamageConfig {
 
     public static final ModConfigSpec.BooleanValue SPLASH_ENABLED;
     public static final ModConfigSpec.DoubleValue SPLASH_MULTIPLIER;
+    public static final ModConfigSpec.DoubleValue SPLASH_RADIUS_BONUS;
     public static final ModConfigSpec.IntValue SPLASH_MAX_BLOCKS;
 
     public static final ModConfigSpec.BooleanValue DIRECT_HIT_ENABLED;
@@ -32,6 +33,9 @@ public final class ContraptionDamageConfig {
         SPLASH_MULTIPLIER = builder
                 .comment("Damage strength multiplier; higher values break tougher blocks at the same distance")
                 .defineInRange("multiplier", 1.0, 0.0, 10.0);
+        SPLASH_RADIUS_BONUS = builder
+                .comment("Extra radius (blocks) added on top of the vanilla explosion radius when damaging contraptions; helps when the contraption hovers above the explosion center (e.g. TNT minecart blasts)")
+                .defineInRange("radiusBonus", 2.0, 0.0, 16.0);
         SPLASH_MAX_BLOCKS = builder
                 .comment("Maximum contraption blocks destroyed per single explosion")
                 .defineInRange("maxBlocks", 400, 1, 100000);
