@@ -86,6 +86,18 @@ public final class ContraptionDamageHandler {
         }
     }
 
+    public static void applyTntMinecartBlast(ServerLevel level, Vec3 center) {
+        if (!ContraptionDamageConfig.SPEC.isLoaded() || !ContraptionDamageConfig.SPLASH_ENABLED.get())
+            return;
+        double blast = ContraptionDamageConfig.MINECART_BLAST_RADIUS.get();
+        if (debug())
+            LOGGER.info("[CBC Contraption Damage] TNT minecart explosion at ({}, {}, {}), guaranteed blast radius={}",
+                    center.x, center.y, center.z, blast);
+        if (blast <= 0)
+            return;
+        applyExplosion(level, center, (float) blast);
+    }
+
     public static void applyImpact(ServerLevel level, Vec3 plotPos) {
         if (!ContraptionDamageConfig.SPEC.isLoaded() || !ContraptionDamageConfig.DIRECT_HIT_ENABLED.get())
             return;

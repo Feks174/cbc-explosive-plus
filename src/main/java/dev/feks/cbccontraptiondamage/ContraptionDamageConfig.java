@@ -12,6 +12,7 @@ public final class ContraptionDamageConfig {
     public static final ModConfigSpec.DoubleValue SPLASH_MULTIPLIER;
     public static final ModConfigSpec.DoubleValue SPLASH_RADIUS_BONUS;
     public static final ModConfigSpec.DoubleValue SPLASH_STACK_WINDOW;
+    public static final ModConfigSpec.DoubleValue MINECART_BLAST_RADIUS;
     public static final ModConfigSpec.IntValue SPLASH_MAX_BLOCKS;
 
     public static final ModConfigSpec.BooleanValue DIRECT_HIT_ENABLED;
@@ -42,6 +43,9 @@ public final class ContraptionDamageConfig {
         SPLASH_STACK_WINDOW = builder
                 .comment("Seconds a partial damage from an explosion stays accumulated on a block; repeated explosions in the same spot stack up until the block breaks (0 disables stacking)")
                 .defineInRange("stackingWindowSeconds", 10.0, 0.0, 60.0);
+        MINECART_BLAST_RADIUS = builder
+                .comment("Guaranteed blast radius (blocks) for TNT minecart explosions when damaging contraptions; the minecart wave reaches this far even if the vanilla blast is smaller (0 = no bonus)")
+                .defineInRange("minecartBlastRadius", 8.0, 0.0, 32.0);
         SPLASH_MAX_BLOCKS = builder
                 .comment("Maximum contraption blocks destroyed per single explosion")
                 .defineInRange("maxBlocks", 400, 1, 100000);
@@ -62,7 +66,7 @@ public final class ContraptionDamageConfig {
         builder.push("debug");
         DEBUG_LOGGING = builder
                 .comment("Log explosion/impact processing details to the game log for troubleshooting")
-                .define("logging", false);
+                .define("logging", true);
         builder.pop();
 
         SPEC = builder.build();
