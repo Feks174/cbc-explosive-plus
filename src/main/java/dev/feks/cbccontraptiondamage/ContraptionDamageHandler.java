@@ -10,7 +10,6 @@ import dev.ryanhcode.sable.sublevel.SubLevel;
 import dev.ryanhcode.sable.sublevel.plot.LevelPlot;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.vehicle.MinecartTNT;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
@@ -35,55 +34,22 @@ import java.util.Map;
  * воздух, Create сам синхронизирует изменение клиентам и учтёт его при
  * разборке штуковины. Центр взрыва переводится в локальные координаты
  * штуковины через toLocalVector.
- *
- * ТНТ-вагонетки: mixin на MinecartTNT.explode усиливает волну урона по
- * штуковинам и физпостройкам; чем больше вагонеток рядом, тем сильнее взрыв.
  */
 public final class ContraptionDamageHandler {
 
     private static final double DEFAULT_DAMAGE_SCALE = 2.0;
-    private static final double MINECART_BASE_BLAST_RADIUS = 6.0;
-    private static final double MINECART_BONUS_PER_CART = 2.0;
-    private static final double MINECART_SCAN_RADIUS = 8.0;
+    private static final double RADIUS_BONUS = 2.0;
+    private static final int MAX_BLOCKS_PER_EXPLOSION = 400;
 
     private ContraptionDamageHandler() {
-    }
-
-    public static void applyTntMinecartBlast(ServerLevel level, Vec3 center) {
-        double scan = MINECART_SCAN_RADIUS;
-        List<MinecartTNT> carts = level.getEntitiesOfClass(MinecartTNT.class,
-                AABB.ofSize(center, scan * 2.0, scan * 2.0, scan * 2.0));
-        int extraCarts = Math.max(0, carts.size() - 1);
-        float blast = (float) Math.min(64.0, MINECART_BASE_BLAST_RADIUS + MINECART_BONUS_PER_CART * extraCarts);
-        applyExplosion(level, center, blast);
     }
 
     public static void applyExplosion(ServerLevel level, Vec3 center, float radius) {
         if (radius <= 0)
             return;
-        double effectiveRadius = radius + 2.0;
+        double effectiveRadius = radius + RADIUS_BONUS;
         applyToSableSubLevels(level, center, effectiveRadius);
         applyToCreateContraptions(level, center, effectiveRadius);
-        chainDetonateNearbyCarts(level, center);
-    }
-
-    /**
-     * Принцип бомбы: взрыв-взрыватель (блок динамита) детонирует, вагонетки
-     * "подхватывают" его и взрываются сами. Взрыв вагонетки, находящейся в
-     * физизированном состоянии (на рельсах физической постройки), может не
-     * доходить до блоков постройки, поэтому урон от цепного подрыва применяется
-     * сразу в точке взрыва-взрывателя: его координаты заведомо корректны, потому
-     * что сам этот взрыв наносит урон штатно. Чем больше вагонеток рядом, тем
-     * сильнее волна.
-     */
-    private static void chainDetonateNearbyCarts(ServerLevel level, Vec3 center) {
-        List<MinecartTNT> carts = level.getEntitiesOfClass(MinecartTNT.class,
-                AABB.ofSize(center, MINECART_SCAN_RADIUS * 2.0, MINECART_SCAN_RADIUS * 2.0, MINECART_SCAN_RADIUS * 2.0));
-        if (carts.isEmpty())
-            return;
-        float blast = (float) Math.min(64.0, MINECART_BASE_BLAST_RADIUS + MINECART_BONUS_PER_CART * (carts.size() - 1)) + 2.0f;
-        applyToSableSubLevels(level, center, blast);
-        applyToCreateContraptions(level, center, blast);
     }
 
     public static void applyImpact(ServerLevel level, Vec3 plotPos) {
@@ -103,10 +69,10 @@ public final class ContraptionDamageHandler {
             LevelPlot plot = subLevel.getPlot();
             Vec3 local = subLevel.logicalPose().transformPositionInverse(center);
             if (local.distanceToSqr(center) < 1.0E-4) {
-                damageSphere(level, plot, center, effectiveRadius, 1.0, 400);
+                damageSphere(level, plot, center, effectiveRadius, 1.0, MAX_BLOCKS_PER_EXPLOSION);
             } else {
-                damageSphere(level, plot, center, effectiveRadius, 1.0, 400);
-                damageSphere(level, plot, local, effectiveRadius, 1.0, 400);
+                damageSphere(level, plot, center, effectiveRadius, 1.0, MAX_BLOCKS_PER_EXPLOSION);
+                damageSphere(level, plot, local, effectiveRadius, 1.0, MAX_BLOCKS_PER_EXPLOSION);
             }
         }
     }
@@ -115,7 +81,7 @@ public final class ContraptionDamageHandler {
         List<AbstractContraptionEntity> contraptions = level.getEntitiesOfClass(AbstractContraptionEntity.class,
                 new AABB(center, center).inflate(effectiveRadius + 8.0));
         for (AbstractContraptionEntity entity : contraptions) {
-            if (entity.isRemoved())
+            if (entity.isRemoved() || entity.level().isClientSide)
                 continue;
             Contraption contraption = entity.getContraption();
             if (contraption == null)
@@ -136,7 +102,7 @@ public final class ContraptionDamageHandler {
                 if (impact <= state.getBlock().getExplosionResistance() * 0.3)
                     continue;
                 targets.add(pos);
-                if (targets.size() >= 400)
+                if (targets.size() >= MAX_BLOCKS_PER_EXPLOSION)
                     break;
             }
             for (BlockPos pos : targets)
