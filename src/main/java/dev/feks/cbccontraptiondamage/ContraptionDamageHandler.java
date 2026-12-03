@@ -19,10 +19,10 @@ import net.minecraft.world.phys.Vec3;
  * plot-координатам. Sable сам подхватывает изменения блоков и пересчитывает
  * структурную целостность.
  *
- * Координатные гипотезы: взрывы CBC-снарядов рядом с постройкой приходят уже
- * в plot-пространстве, взрывы в обычном мире — в мировых координатах.
- * Для каждого саблевела выбирается гипотеза: если центр уже внутри границ
- * плота — считаем его plot-координатой, иначе преобразуем из мира через
+ * Координатные гипотезы: центр взрыва может прийти и в plot-пространстве
+ * (снаряды CBC, сущности захваченные на постройку — например ТНТ-вагонетка
+ * на рельсах дирижабля), и в мировых координатах (взрывы рядом с постройкой).
+ * Проверяются обе гипотезы: сырые координаты и преобразованные через
  * logicalPose().transformPositionInverse. Отсев мусорных кандидатов — по
  * границам плота.
  */
@@ -47,10 +47,11 @@ public final class ContraptionDamageHandler {
             if (subLevel.isRemoved())
                 continue;
             LevelPlot plot = subLevel.getPlot();
-            if (plot.contains(center)) {
+            Vec3 local = subLevel.logicalPose().transformPositionInverse(center);
+            if (local.distanceToSqr(center) < 1.0E-4) {
                 damageSphere(level, plot, center, radius, multiplier, maxBlocks);
             } else {
-                Vec3 local = subLevel.logicalPose().transformPositionInverse(center);
+                damageSphere(level, plot, center, radius, multiplier, maxBlocks);
                 damageSphere(level, plot, local, radius, multiplier, maxBlocks);
             }
         }
