@@ -3,6 +3,7 @@ package dev.feks.cbccontraptiondamage;
 import com.electronwill.nightconfig.core.Config;
 import com.mojang.logging.LogUtils;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.ModConfigSpec;
@@ -29,7 +30,8 @@ public final class CbcContraptionDamage {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String TARGET_MOD = "createbigcannons";
 
-    public CbcContraptionDamage(IEventBus modEventBus) {
+    public CbcContraptionDamage(IEventBus modEventBus, ModContainer modContainer) {
+        modContainer.registerConfig(ModConfig.Type.SERVER, Config.SPEC);
         modEventBus.addListener(this::onLoading);
         modEventBus.addListener(this::onReloading);
     }
@@ -44,6 +46,8 @@ public final class CbcContraptionDamage {
 
     private static void apply(ModConfig config) {
         if (!TARGET_MOD.equals(config.getModId()) || config.getType() != ModConfig.Type.SERVER)
+            return;
+        if (!Config.SPEC.isLoaded() || !Config.COMBAT_SETTINGS_ENABLED.get())
             return;
 
         ModConfigSpec spec = config.getSpec();

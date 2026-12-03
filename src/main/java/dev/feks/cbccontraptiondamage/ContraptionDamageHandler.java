@@ -28,9 +28,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class ContraptionDamageHandler {
 
-    private static final int MAX_BLOCKS_PER_BLAST = 400;
-    private static final double IMPACT_DIRECT_RADIUS = 1.75;
-    private static final double DAMAGE_SCALE = 2.0;
+    private static final double DEFAULT_DAMAGE_SCALE = 2.0;
 
     private ContraptionDamageHandler() {
     }
@@ -38,30 +36,38 @@ public final class ContraptionDamageHandler {
     public static void applyExplosion(ServerLevel level, Vec3 center, float radius) {
         if (radius <= 0)
             return;
+        if (!Config.SPEC.isLoaded() || !Config.SPLASH_ENABLED.get())
+            return;
         ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
         if (container == null)
             return;
+        double multiplier = Config.SPLASH_MULTIPLIER.get();
+        int maxBlocks = Config.SPLASH_MAX_BLOCKS.get();
         for (SubLevel subLevel : container.getAllSubLevels()) {
             if (subLevel.isRemoved())
                 continue;
             LevelPlot plot = subLevel.getPlot();
             if (plot.contains(center)) {
-                damageSphere(level, plot, center, radius);
+                damageSphere(level, plot, center, radius, multiplier, maxBlocks);
             } else {
                 Vec3 local = subLevel.logicalPose().transformPositionInverse(center);
-                damageSphere(level, plot, local, radius);
+                damageSphere(level, plot, local, radius, multiplier, maxBlocks);
             }
         }
     }
 
     public static void applyImpact(ServerLevel level, Vec3 plotPos) {
+        if (!Config.SPEC.isLoaded() || !Config.DIRECT_HIT_ENABLED.get())
+            return;
         SubLevel subLevel = Sable.HELPER.getContaining(level, plotPos);
         if (subLevel == null || subLevel.isRemoved())
             return;
-        damageSphere(level, subLevel.getPlot(), plotPos, IMPACT_DIRECT_RADIUS);
+        damageSphere(level, subLevel.getPlot(), plotPos, Config.DIRECT_HIT_RADIUS.get(),
+                Config.DIRECT_HIT_MULTIPLIER.get(), 200);
     }
 
-    private static void damageSphere(ServerLevel level, LevelPlot plot, Vec3 center, double radius) {
+    private static void damageSphere(ServerLevel level, LevelPlot plot, Vec3 center, double radius,
+                                     double multiplier, int maxBlocks) {
         BlockPos min = BlockPos.containing(center.x - radius, center.y - radius, center.z - radius);
         BlockPos max = BlockPos.containing(center.x + radius, center.y + radius, center.z + radius);
         BoundingBox3ic bounds = plot.getBoundingBox();
@@ -71,7 +77,7 @@ public final class ContraptionDamageHandler {
 
         int destroyed = 0;
         for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
-            if (destroyed >= MAX_BLOCKS_PER_BLAST)
+            if (destroyed >= maxBlocks)
                 break;
             double dist = new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5).distanceTo(center);
             if (dist > radius)
@@ -83,7 +89,7 @@ public final class ContraptionDamageHandler {
                 continue;
             if (state.getDestroySpeed(level, pos) < 0)
                 continue;
-            double impact = (1.0 - dist / radius) * radius * DAMAGE_SCALE;
+            double impact = (1.0 - dist / radius) * radius * DEFAULT_DAMAGE_SCALE * multiplier;
             if (impact <= state.getBlock().getExplosionResistance() * 0.3)
                 continue;
             level.destroyBlock(pos.immutable(), false);
