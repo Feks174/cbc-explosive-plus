@@ -13,7 +13,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Наносит блочный урон физическим постройкам (Sable-саблевелам).
@@ -34,6 +38,14 @@ public final class ContraptionDamageHandler {
 
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final double DEFAULT_DAMAGE_SCALE = 2.0;
+    private static final int ACCUMULATION_HARD_CAP = 200000;
+
+    /**
+     * Накопленный урон по блокам (для стакания от повторных взрывов).
+     * Ключ — плот (IdentityHashMap), внутри — ключ позиции (pos.asLong()) →
+     * double[] {накопленный урон, игровой тик истечения}.
+     */
+    private static final Map<LevelPlot, Map<Long, double[]>> ACCUMULATED_DAMAGE = new IdentityHashMap<>();
 
     private ContraptionDamageHandler() {
     }
@@ -53,6 +65,7 @@ public final class ContraptionDamageHandler {
         double multiplier = ContraptionDamageConfig.SPLASH_MULTIPLIER.get();
         double effectiveRadius = radius + Math.max(0.0, ContraptionDamageConfig.SPLASH_RADIUS_BONUS.get());
         int maxBlocks = ContraptionDamageConfig.SPLASH_MAX_BLOCKS.get();
+        cleanupAccumulation(level.getGameTime());
         List<? extends SubLevel> subLevels = container.getAllSubLevels();
         if (debug())
             LOGGER.info("[CBC Contraption Damage] explosion at ({}, {}, {}) r={} effective={} sublevels={}",
@@ -114,12 +127,57 @@ public final class ContraptionDamageHandler {
             if (state.getDestroySpeed(level, pos) < 0)
                 continue;
             double impact = (1.0 - dist / radius) * radius * DEFAULT_DAMAGE_SCALE * multiplier;
-            if (impact <= state.getBlock().getExplosionResistance() * 0.3)
+            double threshold = state.getBlock().getExplosionResistance() * 0.3;
+            double total = impact;
+            long posKey = pos.asLong();
+            long expireTick = 0;
+            double window = ContraptionDamageConfig.SPLASH_STACK_WINDOW.get();
+            if (window > 0.0) {
+                expireTick = level.getGameTime() + (long) (window * 20.0);
+                Map<Long, double[]> plotAccum = ACCUMULATED_DAMAGE.computeIfAbsent(plot, k -> new HashMap<>());
+                double[] prev = plotAccum.get(posKey);
+                if (prev != null && (long) prev[1] >= level.getGameTime())
+                    total += prev[0];
+                if (total <= threshold) {
+                    plotAccum.put(posKey, new double[]{total, expireTick});
+                    continue;
+                }
+                plotAccum.remove(posKey);
+            } else if (impact <= threshold) {
                 continue;
+            }
             level.destroyBlock(pos.immutable(), false);
             destroyed++;
         }
         return destroyed;
+    }
+
+    private static void cleanupAccumulation(long currentTick) {
+        if (ACCUMULATED_DAMAGE.isEmpty())
+            return;
+        int total = 0;
+        for (Map<Long, double[]> plotAccum : ACCUMULATED_DAMAGE.values())
+            total += plotAccum.size();
+        if (total > ACCUMULATION_HARD_CAP) {
+            ACCUMULATED_DAMAGE.clear();
+            return;
+        }
+        Iterator<Map<Long, double[]>> plotIt = ACCUMULATED_DAMAGE.values().iterator();
+        while (plotIt.hasNext()) {
+            Map<Long, double[]> plotAccum = plotIt.next();
+            if (plotAccum.isEmpty()) {
+                plotIt.remove();
+                continue;
+            }
+            Iterator<double[]> entryIt = plotAccum.values().iterator();
+            while (entryIt.hasNext()) {
+                double[] entry = entryIt.next();
+                if ((long) entry[1] < currentTick)
+                    entryIt.remove();
+            }
+            if (plotAccum.isEmpty())
+                plotIt.remove();
+        }
     }
 
     private static boolean debug() {
