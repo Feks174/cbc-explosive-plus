@@ -46,9 +46,6 @@ public final class CbcContraptionDamage {
     private static void apply(ModConfig config) {
         if (!TARGET_MOD.equals(config.getModId()) || config.getType() != ModConfig.Type.SERVER)
             return;
-        if (!CfgContraptionDamage.isEnabled() || !CfgContraptionDamage.CFG.forceCombatDefaults.get())
-            return;
-
         ModConfigSpec spec = (ModConfigSpec) config.getSpec();
         boolean changed = false;
         changed |= force(spec, List.of("munitions", "damageRestriction"), "ALL_DAMAGE");
