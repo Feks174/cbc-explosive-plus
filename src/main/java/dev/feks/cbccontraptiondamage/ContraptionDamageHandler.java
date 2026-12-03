@@ -13,6 +13,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 
+import java.util.List;
+
 /**
  * Наносит блочный урон физическим постройкам (Sable-саблевелам).
  *
