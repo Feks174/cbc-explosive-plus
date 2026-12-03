@@ -8,6 +8,7 @@ import dev.ryanhcode.sable.companion.math.BoundingBox3ic;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import dev.ryanhcode.sable.sublevel.plot.LevelPlot;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -17,6 +18,7 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -60,6 +62,7 @@ public final class ContraptionDamageHandler {
             if (debug())
                 LOGGER.info("[CBC Contraption Damage] explosion at ({}, {}, {}) r={}: no sublevel container in this level",
                         center.x, center.y, center.z, radius);
+            feedback(level, "взрыв в (" + fmt(center) + "): в этом измерении нет ни одной Sable-постройки");
             return;
         }
         double multiplier = ContraptionDamageConfig.SPLASH_MULTIPLIER.get();
@@ -70,6 +73,8 @@ public final class ContraptionDamageHandler {
         if (debug())
             LOGGER.info("[CBC Contraption Damage] explosion at ({}, {}, {}) r={} effective={} sublevels={}",
                     center.x, center.y, center.z, radius, effectiveRadius, subLevels.size());
+        StringBuilder summary = new StringBuilder();
+        int shown = 0;
         for (SubLevel subLevel : subLevels) {
             if (subLevel.isRemoved())
                 continue;
@@ -83,7 +88,18 @@ public final class ContraptionDamageHandler {
                 LOGGER.info("[CBC Contraption Damage] sublevel {}: rawCenter=({},{},{}) local=({},{},{}) plotContainsRaw={} destroyed raw={} local={}",
                         subLevel.getUniqueId(), center.x, center.y, center.z, local.x, local.y, local.z,
                         plot.contains(center), destroyedRaw, destroyedLocal);
+            if (shown < 3) {
+                if (summary.length() > 0)
+                    summary.append("; ");
+                summary.append("постройка ").append(subLevel.getUniqueId())
+                        .append(": разрушено raw=").append(destroyedRaw)
+                        .append(" local=").append(destroyedLocal);
+                shown++;
+            }
         }
+        feedback(level, "взрыв в (" + fmt(center) + "), волна до построек R=" + fmt(effectiveRadius)
+                + ", построек в измерении: " + subLevels.size()
+                + (summary.length() == 0 ? "" : " → " + summary));
     }
 
     public static void applyTntMinecartBlast(ServerLevel level, Vec3 center) {
@@ -93,6 +109,7 @@ public final class ContraptionDamageHandler {
         if (debug())
             LOGGER.info("[CBC Contraption Damage] TNT minecart explosion at ({}, {}, {}), guaranteed blast radius={}",
                     center.x, center.y, center.z, blast);
+        feedback(level, "ТНТ-вагонетка взорвалась в (" + fmt(center) + "), волна до построек R=" + fmt(blast));
         if (blast <= 0)
             return;
         applyExplosion(level, center, (float) blast);
@@ -113,6 +130,7 @@ public final class ContraptionDamageHandler {
         if (debug())
             LOGGER.info("[CBC Contraption Damage] direct hit at ({},{},{}) sublevel {}: destroyed={}",
                     plotPos.x, plotPos.y, plotPos.z, subLevel.getUniqueId(), destroyed);
+        feedback(level, "прямое попадание в (" + fmt(plotPos) + "): разрушено " + destroyed);
     }
 
     private static int damageSphere(ServerLevel level, LevelPlot plot, Vec3 center, double radius,
@@ -190,6 +208,21 @@ public final class ContraptionDamageHandler {
             if (plotAccum.isEmpty())
                 plotIt.remove();
         }
+    }
+
+    private static void feedback(ServerLevel level, String message) {
+        if (!ContraptionDamageConfig.SPEC.isLoaded() || !ContraptionDamageConfig.DEBUG_CHAT.get())
+            return;
+        level.getServer().getPlayerList()
+                .broadcastSystemMessage(Component.literal("[CBC Damage] " + message), false);
+    }
+
+    private static String fmt(Vec3 v) {
+        return String.format(Locale.ROOT, "%.1f, %.1f, %.1f", v.x, v.y, v.z);
+    }
+
+    private static String fmt(double d) {
+        return String.format(Locale.ROOT, "%.1f", d);
     }
 
     private static boolean debug() {

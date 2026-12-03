@@ -20,6 +20,7 @@ public final class ContraptionDamageConfig {
     public static final ModConfigSpec.DoubleValue DIRECT_HIT_MULTIPLIER;
 
     public static final ModConfigSpec.BooleanValue DEBUG_LOGGING;
+    public static final ModConfigSpec.BooleanValue DEBUG_CHAT;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -67,6 +68,9 @@ public final class ContraptionDamageConfig {
         DEBUG_LOGGING = builder
                 .comment("Log explosion/impact processing details to the game log for troubleshooting")
                 .define("logging", true);
+        DEBUG_CHAT = builder
+                .comment("Show damage diagnostics as chat messages in game (useful when server logs are unavailable)")
+                .define("chatFeedback", true);
         builder.pop();
 
         SPEC = builder.build();
