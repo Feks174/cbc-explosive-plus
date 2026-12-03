@@ -49,7 +49,7 @@ public class CfgContraptionDamage extends ConfigBase {
         return "contraptionDamage";
     }
 
-    public boolean isEnabled() {
+    public static boolean isEnabled() {
         return CFG != null && CFG.enabled.get();
     }
 
