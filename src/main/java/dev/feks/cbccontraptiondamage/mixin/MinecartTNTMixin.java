@@ -3,7 +3,7 @@ package dev.feks.cbccontraptiondamage.mixin;
 import dev.feks.cbccontraptiondamage.ContraptionDamageHandler;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.item.MinecartTNT;
+import net.minecraft.world.entity.vehicle.MinecartTNT;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
