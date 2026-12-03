@@ -20,6 +20,7 @@ jobs:
       - name: Download dependency jars
         run: |
           mkdir -p libs
+          curl -fL --retry 3 -o "libs/Catnip-NeoForge-1.21.1-0.8.54.jar" "https://maven.createmod.net/net/createmod/catnip/Catnip-NeoForge-1.21.1/0.8.54/Catnip-NeoForge-1.21.1-0.8.54.jar"
           curl -fL --retry 3 -o "libs/createbigcannons-5.11.7+mc.1.21.1.jar" "https://cdn.modrinth.com/data/GWp4jCJj/versions/bOiDu0LS/createbigcannons-5.11.7%2Bmc.1.21.1.jar"
           curl -fL --retry 3 -o "libs/sable-neoforge-1.21.1-2.0.6.jar" "https://cdn.modrinth.com/data/T9PomCSv/versions/fg9dTRz9/sable-neoforge-1.21.1-2.0.6.jar"
           curl -fL --retry 3 -o "libs/sable-companion-common-1.21.1-1.6.0.jar" "https://maven.ryanhcode.dev/releases/dev/ryanhcode/sable-companion/sable-companion-common-1.21.1/1.6.0/sable-companion-common-1.21.1-1.6.0.jar"
@@ -36,5 +37,5 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: cbccontraptiondamage-1.6.0
+          name: cbccontraptiondamage-1.7.0
           path: build/libs/*.jar

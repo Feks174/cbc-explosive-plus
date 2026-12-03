@@ -13,10 +13,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MinecartTNTMixin {
 
     @Inject(method = "explode(D)V", at = @At("TAIL"), require = 0)
-    private void contraptiondamage$onExplode(double motionMultiplier, CallbackInfo ci) {
+    private void cbccontraptiondamage$onExplode(double motionMultiplier, CallbackInfo ci) {
         Entity self = (Entity) (Object) this;
-        if (self.level() instanceof ServerLevel serverLevel) {
+        if (self.level() instanceof ServerLevel serverLevel)
             ContraptionDamageHandler.applyTntMinecartBlast(serverLevel, self.position());
-        }
     }
 }

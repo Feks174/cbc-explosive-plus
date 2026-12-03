@@ -4,6 +4,7 @@
   "package": "dev.feks.cbccontraptiondamage.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "CBCCfgServerMixin",
     "ExplosionMixin",
     "MinecartTNTMixin",
     "SableImpactMixin"
