@@ -1,5 +1,6 @@
 package dev.feks.cbccontraptiondamage;
 
+import net.minecraft.core.Position;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
@@ -40,7 +41,7 @@ public final class SableCarrierVelocity {
             helper = h;
             Class<?> companion = helper.getClass();
             // ActiveSableCompanion.getContaining(Level, Position) — Vec3 implements Position
-            getContaining = companion.getMethod("getContaining", Level.class, net.minecraft.world.phys.Position.class);
+            getContaining = companion.getMethod("getContaining", Level.class, Position.class);
             Class<?> subLevel = Class.forName("dev.ryanhcode.sable.sublevel.SubLevel");
             logicalPose = subLevel.getMethod("logicalPose");
             lastPose = subLevel.getMethod("lastPose");
