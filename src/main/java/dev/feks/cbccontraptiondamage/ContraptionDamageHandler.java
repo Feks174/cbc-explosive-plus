@@ -2,6 +2,7 @@ package dev.feks.cbccontraptiondamage;
 
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
 import com.simibubi.create.content.contraptions.Contraption;
+import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
@@ -82,6 +83,9 @@ public final class ContraptionDamageHandler {
                 new AABB(center, center).inflate(effectiveRadius + 8.0));
         for (AbstractContraptionEntity entity : contraptions) {
             if (entity.isRemoved() || entity.level().isClientSide)
+                continue;
+            // Trains are fully immune to explosion damage (only other contraptions are damageable)
+            if (entity instanceof CarriageContraptionEntity)
                 continue;
             Contraption contraption = entity.getContraption();
             if (contraption == null)
