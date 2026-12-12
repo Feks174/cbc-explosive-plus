@@ -22,9 +22,36 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * fails silently, other contraption types get nothing). We hook the tail of
  * Create's special-interaction handling: when the wrench did nothing and the
  * target is a wrecked/stalled contraption, ask the server to disassemble it.
+ *
+ * In Create 6 the click is first routed through
+ * AbstractContraptionEntity.handlePlayerInteraction, which intercepts clicks
+ * on any interactable block (chests, vaults, ... - storage interaction) and
+ * any actor position; in that case handleSpecialInteractions (and our hook)
+ * is never reached. With a wrench on an eligible wreck we bypass that
+ * interception so the click falls through to the disassembly path.
  */
 @Mixin(value = ContraptionHandlerClient.class, remap = false)
 public class ContraptionWrenchClientMixin {
+
+    @Redirect(method = "rightClickingOnContraptionsGetsHandledLocally",
+            at = @At(value = "INVOKE",
+                    target = "Lcom/simibubi/create/content/contraptions/AbstractContraptionEntity;handlePlayerInteraction(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/world/interaction/InteractionHand;)Z"),
+            remap = false, require = 0)
+    private static boolean ccd$bypassStorageForWrench(AbstractContraptionEntity entity, Player player,
+                                                      BlockPos localPos, Direction side, InteractionHand hand) {
+        boolean original = entity.handlePlayerInteraction(player, localPos, side, hand);
+        if (!original) {
+            return false;
+        }
+        // Create would handle the click (open storage / run an actor) - but with
+        // a wrench on a wrecked or stalled contraption the player means to take
+        // it apart, so hand the click over to the special-interaction path.
+        if (player != null && player.getItemInHand(hand).getItem() instanceof WrenchItem
+                && WreckDisassembly.isEligible(entity)) {
+            return false;
+        }
+        return true;
+    }
 
     @Inject(method = "handleSpecialInteractions", at = @At("RETURN"), remap = false, cancellable = true, require = 0)
     private static void ccd$wrenchWreckDisassemble(AbstractContraptionEntity entity, Player player, BlockPos localPos,
