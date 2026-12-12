@@ -1,7 +1,7 @@
 package dev.feks.cbccontraptiondamage.mixin;
 
-import com.simibubi.create.AllItems;
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
+import com.simibubi.create.content.equipment.wrench.WrenchItem;
 import com.simibubi.create.content.contraptions.ContraptionHandlerClient;
 import dev.feks.cbccontraptiondamage.WreckDisassemblePayload;
 import dev.feks.cbccontraptiondamage.WreckDisassembly;
@@ -36,7 +36,7 @@ public class ContraptionWrenchClientMixin {
         if (!entity.isAlive() || entity.isRemoved()) {
             return;
         }
-        if (!AllItems.WRENCH.isIn(player.getItemInHand(hand))) {
+        if (!(player.getItemInHand(hand).getItem() instanceof WrenchItem)) {
             return;
         }
         if (!WreckDisassembly.isEligible(entity)) {

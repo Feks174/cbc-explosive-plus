@@ -1,8 +1,8 @@
 package dev.feks.cbccontraptiondamage;
 
 import com.mojang.logging.LogUtils;
-import com.simibubi.create.AllItems;
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
+import com.simibubi.create.content.equipment.wrench.WrenchItem;
 import com.simibubi.create.content.contraptions.Contraption;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -75,8 +75,8 @@ public final class WreckDisassembly {
             if (!player.mayBuild()) {
                 return;
             }
-            if (!AllItems.WRENCH.isIn(player.getMainHandItem())
-                    && !AllItems.WRENCH.isIn(player.getOffhandItem())) {
+            if (!(player.getMainHandItem().getItem() instanceof WrenchItem)
+                    && !(player.getOffhandItem().getItem() instanceof WrenchItem)) {
                 return;
             }
             Entity raw = level.getEntity(payload.entityId());
