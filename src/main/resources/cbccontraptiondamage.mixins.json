@@ -7,6 +7,9 @@
     "ExplosionMixin",
     "SableImpactMixin"
   ],
+  "client": [
+    "ContraptionWrenchClientMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }

@@ -8,6 +8,8 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import org.slf4j.Logger;
 
 import java.util.List;
@@ -33,6 +35,13 @@ public final class CbcContraptionDamage {
     public CbcContraptionDamage(IEventBus modEventBus, ModContainer modContainer) {
         modEventBus.addListener(this::onLoading);
         modEventBus.addListener(this::onReloading);
+        modEventBus.addListener(this::registerPayloads);
+    }
+
+    private void registerPayloads(RegisterPayloadHandlersEvent event) {
+        PayloadRegistrar registrar = event.registrar("1");
+        registrar.playToServer(WreckDisassemblePayload.TYPE, WreckDisassemblePayload.STREAM_CODEC,
+                WreckDisassembly::handle);
     }
 
     private void onLoading(ModConfigEvent.Loading event) {
