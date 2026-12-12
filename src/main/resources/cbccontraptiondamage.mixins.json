@@ -5,7 +5,9 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "ExplosionMixin",
-    "SableImpactMixin"
+    "SableImpactMixin",
+    "MountedAutocannonContraptionMixin",
+    "MountedBigCannonContraptionMixin"
   ],
   "client": [
     "ContraptionWrenchClientMixin"
