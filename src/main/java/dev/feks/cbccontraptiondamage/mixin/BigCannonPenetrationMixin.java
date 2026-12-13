@@ -10,6 +10,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import rbasamoyai.createbigcannons.block_armor_properties.BlockArmorPropertiesHandler;
 import rbasamoyai.createbigcannons.block_armor_properties.BlockArmorPropertiesProvider;
 import rbasamoyai.createbigcannons.munitions.ProjectileContext;
+import rbasamoyai.createbigcannons.munitions.big_cannon.AbstractBigCannonProjectile;
 
 /**
  * Таблица уровней брони для кинетики CBC. При пробитии AbstractBigCannonProjectile
