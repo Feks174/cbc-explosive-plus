@@ -17,6 +17,7 @@ import rbasamoyai.createbigcannons.munitions.big_cannon.ap_shell.APShellProjecti
 import rbasamoyai.createbigcannons.munitions.big_cannon.drop_mortar_shell.DropMortarShellProjectile;
 import rbasamoyai.createbigcannons.munitions.big_cannon.he_shell.HEShellProjectile;
 import rbasamoyai.createbigcannons.munitions.big_cannon.mortar_stone.MortarStoneProjectile;
+import rbasamoyai.createbigcannons.munitions.big_cannon.shrapnel.ShrapnelExplosion;
 import rbasamoyai.createbigcannons.munitions.big_cannon.shrapnel.ShrapnelShellProjectile;
 import rbasamoyai.createbigcannons.munitions.big_cannon.solid_shot.SolidShotProjectile;
 
@@ -157,6 +158,16 @@ public final class ArmorTiers {
             return RANK_BLOCKED;
         // TACZ-ракетницы, крипер, бед, кристалл Энда и т.д. — без изменений.
         return RANK_UNGOVERNED;
+    }
+
+    /**
+     * Ранг источника взрыва. ShrapnelExplosion создаётся с source = null,
+     * поэтому определяем его по классу взрыва (ранг шрапнельного снаряда = 2).
+     */
+    public static int rankOfExplosion(Explosion explosion, Entity source) {
+        if (explosion instanceof ShrapnelExplosion)
+            return 2;
+        return rankOf(source);
     }
 
     /** Может ли источник с рангом rank разрушить/пробить броню уровня tier. */

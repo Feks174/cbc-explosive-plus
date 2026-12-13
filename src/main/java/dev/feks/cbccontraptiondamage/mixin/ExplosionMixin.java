@@ -52,6 +52,6 @@ public abstract class ExplosionMixin {
         if (!(this.level instanceof ServerLevel serverLevel))
             return;
         ContraptionDamageHandler.applyExplosion(serverLevel, new Vec3(this.x, this.y, this.z), this.radius,
-                ArmorTiers.rankOf(this.source));
+                ArmorTiers.rankOfExplosion((Explosion) (Object) this, this.source));
     }
 }

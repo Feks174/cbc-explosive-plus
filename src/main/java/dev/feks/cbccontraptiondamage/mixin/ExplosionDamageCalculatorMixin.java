@@ -36,7 +36,8 @@ public abstract class ExplosionDamageCalculatorMixin {
         int tier = ArmorTiers.tierOf(state);
         if (tier <= 0)
             return;
-        int rank = ArmorTiers.rankOf(((ExplosionAccessor) explosion).cbccontraptiondamage$getSource());
+        int rank = ArmorTiers.rankOfExplosion(explosion,
+                ((ExplosionAccessor) explosion).cbccontraptiondamage$getSource());
         if (rank == ArmorTiers.RANK_UNGOVERNED)
             return;
         if (!ArmorTiers.canPenetrate(rank, tier)) {
@@ -55,7 +56,8 @@ public abstract class ExplosionDamageCalculatorMixin {
         int tier = ArmorTiers.tierOf(state);
         if (tier <= 0)
             return;
-        int rank = ArmorTiers.rankOf(((ExplosionAccessor) explosion).cbccontraptiondamage$getSource());
+        int rank = ArmorTiers.rankOfExplosion(explosion,
+                ((ExplosionAccessor) explosion).cbccontraptiondamage$getSource());
         if (rank == ArmorTiers.RANK_UNGOVERNED)
             return;
         if (!ArmorTiers.canPenetrate(rank, tier)) {
