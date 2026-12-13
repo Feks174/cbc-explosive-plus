@@ -1,7 +1,9 @@
 package dev.feks.cbccontraptiondamage.mixin;
 
+import dev.feks.cbccontraptiondamage.ArmorTiers;
 import dev.feks.cbccontraptiondamage.ContraptionDamageHandler;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -41,10 +43,15 @@ public abstract class ExplosionMixin {
     @Final
     private float radius;
 
+    @Shadow
+    @Final
+    private Entity source;
+
     @Inject(method = "finalizeExplosion", at = @At("TAIL"))
     private void cbccontraptiondamage$splashDamage(CallbackInfo ci) {
         if (!(this.level instanceof ServerLevel serverLevel))
             return;
-        ContraptionDamageHandler.applyExplosion(serverLevel, new Vec3(this.x, this.y, this.z), this.radius);
+        ContraptionDamageHandler.applyExplosion(serverLevel, new Vec3(this.x, this.y, this.z), this.radius,
+                ArmorTiers.rankOf(this.source));
     }
 }

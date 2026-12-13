@@ -1,5 +1,6 @@
 package dev.feks.cbccontraptiondamage.mixin;
 
+import dev.feks.cbccontraptiondamage.ArmorTiers;
 import dev.feks.cbccontraptiondamage.ContraptionDamageHandler;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
@@ -28,6 +29,7 @@ public abstract class SableImpactMixin {
                                                              ProjectileContext projectileContext, CallbackInfo ci) {
         if (!(level instanceof ServerLevel serverLevel))
             return;
-        ContraptionDamageHandler.applyImpact(serverLevel, hitResult.getLocation());
+        ContraptionDamageHandler.applyImpact(serverLevel, hitResult.getLocation(),
+                ArmorTiers.rankOf(projectileContext.projectile));
     }
 }

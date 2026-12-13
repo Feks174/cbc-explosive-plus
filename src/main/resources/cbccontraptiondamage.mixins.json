@@ -4,6 +4,9 @@
   "package": "dev.feks.cbccontraptiondamage.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "ExplosionAccessor",
+    "ExplosionDamageCalculatorMixin",
+    "BigCannonPenetrationMixin",
     "ExplosionMixin",
     "SableImpactMixin",
     "MountedAutocannonContraptionMixin",

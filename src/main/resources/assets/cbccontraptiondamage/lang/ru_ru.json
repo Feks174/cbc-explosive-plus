@@ -1,4 +1,18 @@
 {
   "message.cbccontraptiondamage.wreck_disassembling": "Разборка обломков...",
-  "message.cbccontraptiondamage.wreck_disassembled": "Обломки разобраны на блоки"
+  "message.cbccontraptiondamage.wreck_disassembled": "Обломки разобраны на блоки",
+  "block.createbigcannons.he_shell": "Фугас",
+  "block.createbigcannons.he_shell.tooltip": "ФУГАС",
+  "block.createbigcannons.shrapnel_shell": "Шрапнельный",
+  "block.createbigcannons.shrapnel_shell.tooltip": "ШРАПНЕЛЬНЫЙ",
+  "block.createbigcannons.drop_mortar_shell": "Минометный снаряд",
+  "block.createbigcannons.drop_mortar_shell.tooltip": "МИНОМЕТНЫЙ СНАРЯД",
+  "block.createbigcannons.mortar_stone": "Минометный камень",
+  "block.createbigcannons.mortar_stone.tooltip": "МИНОМЕТНЫЙ КАМЕНЬ",
+  "block.createbigcannons.solid_shot": "Тяжелый снаряд",
+  "block.createbigcannons.solid_shot.tooltip": "ТЯЖЕЛЫЙ СНАРЯД",
+  "block.createbigcannons.ap_shell": "Каморный снаряд",
+  "block.createbigcannons.ap_shell.tooltip": "КАМОРНЫЙ СНАРЯД",
+  "block.createbigcannons.ap_shot": "Сплошной снаряд",
+  "block.createbigcannons.ap_shot.tooltip": "СПЛОШНОЙ СНАРЯД"
 }

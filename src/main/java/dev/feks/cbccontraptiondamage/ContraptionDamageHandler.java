@@ -57,15 +57,21 @@ public final class ContraptionDamageHandler {
     private ContraptionDamageHandler() {
     }
 
-    public static void applyExplosion(ServerLevel level, Vec3 center, float radius) {
+    /**
+     * rank — ранг источника взрыва по таблице уровней брони (ArmorTiers.rankOf).
+     * Для бронеблоков SAB при регулируемом источнике сфера не применяется:
+     * их разрушает ванильный/путь Sable + CBC с учётом таблицы
+     * (см. ExplosionDamageCalculatorMixin), чтобы не задваивать урон.
+     */
+    public static void applyExplosion(ServerLevel level, Vec3 center, float radius, int rank) {
         if (radius <= 0)
             return;
         double effectiveRadius = radius * REACH_FACTOR;
-        applyToSableSubLevels(level, center, effectiveRadius);
-        applyToCreateContraptions(level, center, effectiveRadius);
+        applyToSableSubLevels(level, center, effectiveRadius, rank);
+        applyToCreateContraptions(level, center, effectiveRadius, rank);
     }
 
-    public static void applyImpact(ServerLevel level, Vec3 plotPos) {
+    public static void applyImpact(ServerLevel level, Vec3 plotPos, int rank) {
         SubLevel subLevel = Sable.HELPER.getContaining(level, plotPos);
         if (subLevel == null || subLevel.isRemoved())
             return;
@@ -73,10 +79,12 @@ public final class ContraptionDamageHandler {
         // С vanilla-математикой это означает: слабые материалы (стекло, земля,
         // дерево) пробиваются прямым попаданием, а броня (resistance >= 3)
         // держит и разрушается только настоящим пробитием/взрывом снаряда.
-        damageSphere(level, subLevel.getPlot(), plotPos, 2.0, 1.0, 200);
+        // Бронеблоки SAB при регулируемом источнике (любой CBC-снаряд) не
+        // трогаем: их пробитие считает сама баллистика CBC + таблица уровней.
+        damageSphere(level, subLevel.getPlot(), plotPos, 2.0, 1.0, 200, rank);
     }
 
-    private static void applyToSableSubLevels(ServerLevel level, Vec3 center, double effectiveRadius) {
+    private static void applyToSableSubLevels(ServerLevel level, Vec3 center, double effectiveRadius, int rank) {
         ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
         if (container == null)
             return;
@@ -86,15 +94,15 @@ public final class ContraptionDamageHandler {
             LevelPlot plot = subLevel.getPlot();
             Vec3 local = subLevel.logicalPose().transformPositionInverse(center);
             if (local.distanceToSqr(center) < 1.0E-4) {
-                damageSphere(level, plot, center, effectiveRadius, 1.0, MAX_BLOCKS_PER_EXPLOSION);
+                damageSphere(level, plot, center, effectiveRadius, 1.0, MAX_BLOCKS_PER_EXPLOSION, rank);
             } else {
-                damageSphere(level, plot, center, effectiveRadius, 1.0, MAX_BLOCKS_PER_EXPLOSION);
-                damageSphere(level, plot, local, effectiveRadius, 1.0, MAX_BLOCKS_PER_EXPLOSION);
+                damageSphere(level, plot, center, effectiveRadius, 1.0, MAX_BLOCKS_PER_EXPLOSION, rank);
+                damageSphere(level, plot, local, effectiveRadius, 1.0, MAX_BLOCKS_PER_EXPLOSION, rank);
             }
         }
     }
 
-    private static void applyToCreateContraptions(ServerLevel level, Vec3 center, double effectiveRadius) {
+    private static void applyToCreateContraptions(ServerLevel level, Vec3 center, double effectiveRadius, int rank) {
         List<AbstractContraptionEntity> contraptions = level.getEntitiesOfClass(AbstractContraptionEntity.class,
                 new AABB(center, center).inflate(effectiveRadius + 8.0));
         for (AbstractContraptionEntity entity : contraptions) {
@@ -119,8 +127,15 @@ public final class ContraptionDamageHandler {
                 if (dist > effectiveRadius)
                     continue;
                 double impact = (1.0 - dist / effectiveRadius) * effectiveRadius;
-                if (impact <= state.getBlock().getExplosionResistance())
+                int tier = ArmorTiers.tierOf(state);
+                if (tier > 0 && rank != ArmorTiers.RANK_UNGOVERNED) {
+                    // Внутри Create-штуковины ванильного пути нет — таблица
+                    // уровней применяется здесь напрямую.
+                    if (!ArmorTiers.canPenetrate(rank, tier))
+                        continue;
+                } else if (impact <= state.getBlock().getExplosionResistance()) {
                     continue;
+                }
                 targets.add(pos);
                 if (targets.size() >= MAX_BLOCKS_PER_EXPLOSION)
                     break;
@@ -131,7 +146,7 @@ public final class ContraptionDamageHandler {
     }
 
     private static void damageSphere(ServerLevel level, LevelPlot plot, Vec3 center, double radius,
-                                     double multiplier, int maxBlocks) {
+                                     double multiplier, int maxBlocks, int rank) {
         BlockPos min = BlockPos.containing(center.x - radius, center.y - radius, center.z - radius);
         BlockPos max = BlockPos.containing(center.x + radius, center.y + radius, center.z + radius);
         BoundingBox3ic bounds = plot.getBoundingBox();
@@ -152,6 +167,11 @@ public final class ContraptionDamageHandler {
             if (state.isAir())
                 continue;
             if (state.getDestroySpeed(level, pos) < 0)
+                continue;
+            // Бронеблоки SAB при регулируемом источнике не трогаем сферой:
+            // их разрушает ванильный/путь Sable + CBC с учётом таблицы уровней
+            // (иначе урон задваивается и броня теряет прочность).
+            if (rank != ArmorTiers.RANK_UNGOVERNED && ArmorTiers.tierOf(state) > 0)
                 continue;
             double impact = (1.0 - dist / radius) * radius * multiplier;
             if (impact <= state.getBlock().getExplosionResistance())
