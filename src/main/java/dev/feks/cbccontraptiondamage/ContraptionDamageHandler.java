@@ -35,11 +35,23 @@ import java.util.Map;
  * воздух, Create сам синхронизирует изменение клиентам и учтёт его при
  * разборке штуковины. Центр взрыва переводится в локальные координаты
  * штуковины через toLocalVector.
+ *
+ * ВАЖНО (1.12.3): математика урона приведена к vanilla-модели взрыва, чтобы
+ * офизиченные блоки держали удар точно так же, как те же блоки в мире.
+ * Vanilla/CBC-взрыв уничтожает блок, только если импульс взрыва в его точке
+ * (максимально ~1.3 радиуса, с затуханием по расстоянию) ПРОЕВАЕТ его
+ * blast resistance. Прежняя модель (множитель 2.0, надбавка +2 к радиусу,
+ * порог resistance*0.3) пробивала броню в ~3-4 раза сильнее vanilla, из-за
+ * чего офизиченные бронеблоки (Steel Armor Blocks: сталь 15, двойная 22,
+ * хард 37) «теряли прочность» против обычных фугасов и каморных снарядов.
  */
 public final class ContraptionDamageHandler {
 
-    private static final double DEFAULT_DAMAGE_SCALE = 2.0;
-    private static final double RADIUS_BONUS = 2.0;
+    /**
+     * Множитель дальности: vanilla-лучи взрыва добивают блоки примерно до
+     * 0.7-1.3 радиуса от центра, берём верхнюю границу 1.3.
+     */
+    private static final double REACH_FACTOR = 1.3;
     private static final int MAX_BLOCKS_PER_EXPLOSION = 400;
 
     private ContraptionDamageHandler() {
@@ -48,7 +60,7 @@ public final class ContraptionDamageHandler {
     public static void applyExplosion(ServerLevel level, Vec3 center, float radius) {
         if (radius <= 0)
             return;
-        double effectiveRadius = radius + RADIUS_BONUS;
+        double effectiveRadius = radius * REACH_FACTOR;
         applyToSableSubLevels(level, center, effectiveRadius);
         applyToCreateContraptions(level, center, effectiveRadius);
     }
@@ -57,7 +69,11 @@ public final class ContraptionDamageHandler {
         SubLevel subLevel = Sable.HELPER.getContaining(level, plotPos);
         if (subLevel == null || subLevel.isRemoved())
             return;
-        damageSphere(level, subLevel.getPlot(), plotPos, 1.75, 1.0, 200);
+        // Радиус прямого попадания = радиус осколочного взрыва CBC (spall, 2.0).
+        // С vanilla-математикой это означает: слабые материалы (стекло, земля,
+        // дерево) пробиваются прямым попаданием, а броня (resistance >= 3)
+        // держит и разрушается только настоящим пробитием/взрывом снаряда.
+        damageSphere(level, subLevel.getPlot(), plotPos, 2.0, 1.0, 200);
     }
 
     private static void applyToSableSubLevels(ServerLevel level, Vec3 center, double effectiveRadius) {
@@ -102,8 +118,8 @@ public final class ContraptionDamageHandler {
                 double dist = Vec3.atCenterOf(pos).distanceTo(localCenter);
                 if (dist > effectiveRadius)
                     continue;
-                double impact = (1.0 - dist / effectiveRadius) * effectiveRadius * DEFAULT_DAMAGE_SCALE;
-                if (impact <= state.getBlock().getExplosionResistance() * 0.3)
+                double impact = (1.0 - dist / effectiveRadius) * effectiveRadius;
+                if (impact <= state.getBlock().getExplosionResistance())
                     continue;
                 targets.add(pos);
                 if (targets.size() >= MAX_BLOCKS_PER_EXPLOSION)
@@ -137,8 +153,8 @@ public final class ContraptionDamageHandler {
                 continue;
             if (state.getDestroySpeed(level, pos) < 0)
                 continue;
-            double impact = (1.0 - dist / radius) * radius * DEFAULT_DAMAGE_SCALE * multiplier;
-            if (impact <= state.getBlock().getExplosionResistance() * 0.3)
+            double impact = (1.0 - dist / radius) * radius * multiplier;
+            if (impact <= state.getBlock().getExplosionResistance())
                 continue;
             level.destroyBlock(pos.immutable(), false);
             destroyed++;
