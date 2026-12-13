@@ -28,7 +28,7 @@ public class MountedBigCannonContraptionMixin {
     private boolean cbccontraptiondamage$inheritVelocityFire(ServerLevel level, Entity projectile, Operation<Boolean> original,
                                                              @Local(argsOnly = true) PitchOrientedContraptionEntity entity) {
         CarrierVelocity.inherit(projectile, entity);
-        return original.call(projectile);
+        return original.call(level, projectile);
     }
 
     @WrapOperation(method = "actuallyFireDropMortar",
@@ -37,6 +37,6 @@ public class MountedBigCannonContraptionMixin {
             require = 0)
     private boolean cbccontraptiondamage$inheritVelocityMortar(ServerLevel slevel, Entity projectile, Operation<Boolean> original) {
         CarrierVelocity.inherit(projectile, ((Contraption) (Object) this).entity);
-        return original.call(projectile);
+        return original.call(slevel, projectile);
     }
 }

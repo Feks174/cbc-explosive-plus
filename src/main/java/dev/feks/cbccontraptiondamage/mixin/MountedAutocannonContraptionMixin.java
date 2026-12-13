@@ -25,6 +25,6 @@ public class MountedAutocannonContraptionMixin {
     private boolean cbccontraptiondamage$inheritVelocity(ServerLevel level, Entity projectile, Operation<Boolean> original,
                                                          @Local(argsOnly = true) PitchOrientedContraptionEntity entity) {
         CarrierVelocity.inherit(projectile, entity);
-        return original.call(projectile);
+        return original.call(level, projectile);
     }
 }
