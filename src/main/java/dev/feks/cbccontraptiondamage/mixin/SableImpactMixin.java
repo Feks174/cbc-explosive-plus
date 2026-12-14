@@ -16,9 +16,9 @@ import rbasamoyai.createbigcannons.munitions.ProjectileContext;
 /**
  * Прямое попадание снаряда по физической постройке. CBC вызывает
  * SableCompat.impactContraption при каждом импакте снаряда по контрапшену,
- * но сам только толкает постройку (импульс). Координаты hitResult здесь уже
- * в plot-пространстве саблевела — вокруг точки попадания разрушаем небольшую
- * сферу блоков.
+ * но сам только толкает постройку (импульс). Координаты hitResult здесь
+ * в plot-пространстве саблевела - вокруг точки попадания разрушаем небольшую
+ * сферу блоков вне таблицы; блоки брони SAB при регулируемом столбце не трогаем.
  */
 @Mixin(value = SableCompat.class, remap = false)
 public abstract class SableImpactMixin {
@@ -30,6 +30,6 @@ public abstract class SableImpactMixin {
         if (!(level instanceof ServerLevel serverLevel))
             return;
         ContraptionDamageHandler.applyImpact(serverLevel, hitResult.getLocation(),
-                ArmorTiers.rankOf(projectileContext.projectile));
+                ArmorTiers.columnOf(projectileContext.projectile));
     }
 }

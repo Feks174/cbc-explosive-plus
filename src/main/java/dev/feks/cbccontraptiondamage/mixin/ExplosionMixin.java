@@ -16,9 +16,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Сплэш-урон по контрапшенам от взрывов. Любой взрыв (CBC-снаряды проходят
- * через CustomExplosion extends Explosion, TNT/крипер — vanilla Explosion)
- * доходит до vanilla Explosion.finalizeExplosion, поэтому инъекция в TAIL
- * покрывает все взрывы, в том числе взорвавшиеся рядом с физической постройкой.
+ * через CustomExplosion extends Explosion, TNT/крипер - vanilla Explosion)
+ * доходит до vanilla Explosion.finalizeExplosion, поэтому инжекция в TAIL
+ * покрывает все взрывы. Снарядам передаётся столбец таблицы (ArmorTiers.columnOfExplosion).
  */
 @Mixin(Explosion.class)
 public abstract class ExplosionMixin {
@@ -52,6 +52,6 @@ public abstract class ExplosionMixin {
         if (!(this.level instanceof ServerLevel serverLevel))
             return;
         ContraptionDamageHandler.applyExplosion(serverLevel, new Vec3(this.x, this.y, this.z), this.radius,
-                ArmorTiers.rankOfExplosion((Explosion) (Object) this, this.source));
+                ArmorTiers.columnOfExplosion((Explosion) (Object) this, this.source));
     }
 }

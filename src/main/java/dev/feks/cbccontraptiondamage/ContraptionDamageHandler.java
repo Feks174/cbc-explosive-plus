@@ -16,14 +16,16 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import rbasamoyai.createbigcannons.CreateBigCannons;
+import rbasamoyai.createbigcannons.block_armor_properties.BlockArmorPropertiesHandler;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Наносит блочный урон физическим постройкам (Sable-саблевелы) и обычным
- * Create-штуковинам (поезда, фермы, поворотные механизмы и т.д.).
+ * Наносит урон физическим постройкам (Sable-саблевелы) и обычным Create-штуковинам
+ * (поезда, фермы, поворотные механизмы и т.д.).
  *
  * Sable: блоки хранятся в том же ServerLevel в plot-пространстве, разрушение
  * выполняется destroyBlock по plot-координатам. Проверяются обе координатные
@@ -32,24 +34,18 @@ import java.util.Map;
  * Create-штуковины: блоки не лежат в мире, а хранятся внутри сущности
  * AbstractContraptionEntity. Урон наносится через публичный API
  * AbstractContraptionEntity.setBlock: блок внутри штуковины заменяется на
- * воздух, Create сам синхронизирует изменение клиентам и учтёт его при
- * разборке штуковины. Центр взрыва переводится в локальные координаты
- * штуковины через toLocalVector.
+ * воздух, Create сам синхронизирует изменение клиентам. Для блоков брони SAB
+ * внутри штуковины применяется радиусное правило таблицы RADIUS[col][tier],
+ * т.к. ванильного пути для них не существует.
  *
- * ВАЖНО (1.12.3): математика урона приведена к vanilla-модели взрыва, чтобы
- * офизиченные блоки держали удар точно так же, как те же блоки в мире.
- * Vanilla/CBC-взрыв уничтожает блок, только если импульс взрыва в его точке
- * (максимально ~1.3 радиуса, с затуханием по расстоянию) ПРОЕВАЕТ его
- * blast resistance. Прежняя модель (множитель 2.0, надбавка +2 к радиусу,
- * порог resistance*0.3) пробивала броню в ~3-4 раза сильнее vanilla, из-за
- * чего офизиченные бронеблоки (Steel Armor Blocks: сталь 15, двойная 22,
- * хард 37) «теряли прочность» против обычных фугасов и каморных снарядов.
+ * Фугас (column 8): помимо радиусного разрушения наносит +10% урона (одну
+ * стадию PartialBlockDamageManager) центральному блоку брони, который выстоял.
  */
 public final class ContraptionDamageHandler {
 
     /**
-     * Множитель дальности: vanilla-лучи взрыва добивают блоки примерно до
-     * 0.7-1.3 радиуса от центра, берём верхнюю границу 1.3.
+     * Множитель дальности для НЕтабличных блоков: vanilla-лучи взрыва добивают
+     * блоки примерно до 0.7-1.3 радиуса от центра, берём верхнюю границу 1.3.
      */
     private static final double REACH_FACTOR = 1.3;
     private static final int MAX_BLOCKS_PER_EXPLOSION = 400;
@@ -58,33 +54,33 @@ public final class ContraptionDamageHandler {
     }
 
     /**
-     * rank — ранг источника взрыва по таблице уровней брони (ArmorTiers.rankOf).
-     * Для бронеблоков SAB при регулируемом источнике сфера не применяется:
-     * их разрушает ванильный/путь Sable + CBC с учётом таблицы
-     * (см. ExplosionDamageCalculatorMixin), чтобы не задваивать урон.
+     * column - столбец таблицы пробития (ArmorTiers.columnOfExplosion).
+     * Для блоков брони SAB при регулируемом столбце сфера применяет радиусное
+     * правило таблицы; их разрушение в мире/plot-пространстве также выполняет
+     * ванильный путь + ExplosionDamageCalculatorMixin.
      */
-    public static void applyExplosion(ServerLevel level, Vec3 center, float radius, int rank) {
+    public static void applyExplosion(ServerLevel level, Vec3 center, float radius, int column) {
         if (radius <= 0)
             return;
         double effectiveRadius = radius * REACH_FACTOR;
-        applyToSableSubLevels(level, center, effectiveRadius, rank);
-        applyToCreateContraptions(level, center, effectiveRadius, rank);
+        applyToSableSubLevels(level, center, effectiveRadius, column);
+        applyToCreateContraptions(level, center, effectiveRadius, column);
+        // Фугас: +10% центральному блоку брони, который выстоял.
+        if (column == ArmorTiers.HE_PARTIAL_COLUMN)
+            chipArmorBlock(level, center);
     }
 
-    public static void applyImpact(ServerLevel level, Vec3 plotPos, int rank) {
+    public static void applyImpact(ServerLevel level, Vec3 plotPos, int column) {
         SubLevel subLevel = Sable.HELPER.getContaining(level, plotPos);
         if (subLevel == null || subLevel.isRemoved())
             return;
         // Радиус прямого попадания = радиус осколочного взрыва CBC (spall, 2.0).
-        // С vanilla-математикой это означает: слабые материалы (стекло, земля,
-        // дерево) пробиваются прямым попаданием, а броня (resistance >= 3)
-        // держит и разрушается только настоящим пробитием/взрывом снаряда.
-        // Бронеблоки SAB при регулируемом источнике (любой CBC-снаряд) не
-        // трогаем: их пробитие считает сама баллистика CBC + таблица уровней.
-        damageSphere(level, subLevel.getPlot(), plotPos, 2.0, 1.0, 200, rank);
+        // Блоки брони SAB при регулируемом столбце не трогаем сферой: их пробитие
+        // считает сама баллистика CBC + таблица (см. миксины кинетики).
+        damageSphere(level, subLevel.getPlot(), plotPos, 2.0, 1.0, 200, column);
     }
 
-    private static void applyToSableSubLevels(ServerLevel level, Vec3 center, double effectiveRadius, int rank) {
+    private static void applyToSableSubLevels(ServerLevel level, Vec3 center, double effectiveRadius, int column) {
         ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
         if (container == null)
             return;
@@ -94,15 +90,17 @@ public final class ContraptionDamageHandler {
             LevelPlot plot = subLevel.getPlot();
             Vec3 local = subLevel.logicalPose().transformPositionInverse(center);
             if (local.distanceToSqr(center) < 1.0E-4) {
-                damageSphere(level, plot, center, effectiveRadius, 1.0, MAX_BLOCKS_PER_EXPLOSION, rank);
+                damageSphere(level, plot, center, effectiveRadius, 1.0, MAX_BLOCKS_PER_EXPLOSION, column);
             } else {
-                damageSphere(level, plot, center, effectiveRadius, 1.0, MAX_BLOCKS_PER_EXPLOSION, rank);
-                damageSphere(level, plot, local, effectiveRadius, 1.0, MAX_BLOCKS_PER_EXPLOSION, rank);
+                damageSphere(level, plot, center, effectiveRadius, 1.0, MAX_BLOCKS_PER_EXPLOSION, column);
+                damageSphere(level, plot, local, effectiveRadius, 1.0, MAX_BLOCKS_PER_EXPLOSION, column);
+                if (column == ArmorTiers.HE_PARTIAL_COLUMN)
+                    chipArmorBlock(level, local);
             }
         }
     }
 
-    private static void applyToCreateContraptions(ServerLevel level, Vec3 center, double effectiveRadius, int rank) {
+    private static void applyToCreateContraptions(ServerLevel level, Vec3 center, double effectiveRadius, int column) {
         List<AbstractContraptionEntity> contraptions = level.getEntitiesOfClass(AbstractContraptionEntity.class,
                 new AABB(center, center).inflate(effectiveRadius + 8.0));
         for (AbstractContraptionEntity entity : contraptions) {
@@ -124,17 +122,21 @@ public final class ContraptionDamageHandler {
                 if (state.getBlock().getExplosionResistance() < 0)
                     continue;
                 double dist = Vec3.atCenterOf(pos).distanceTo(localCenter);
-                if (dist > effectiveRadius)
-                    continue;
-                double impact = (1.0 - dist / effectiveRadius) * effectiveRadius;
                 int tier = ArmorTiers.tierOf(state);
-                if (tier > 0 && rank != ArmorTiers.RANK_UNGOVERNED) {
-                    // Внутри Create-штуковины ванильного пути нет — таблица
-                    // уровней применяется здесь напрямую.
-                    if (!ArmorTiers.canPenetrate(rank, tier))
+                if (tier > 0 && column != ArmorTiers.COL_UNGOVERNED) {
+                    // Внутри Create-штуковины ванильного пути нет - радиусное правило
+                    // таблицы применяется здесь напрямую.
+                    if (column == ArmorTiers.COL_NONE)
                         continue;
-                } else if (impact <= state.getBlock().getExplosionResistance()) {
-                    continue;
+                    float armorRadius = ArmorTiers.explosionRadius(column, tier);
+                    if (armorRadius < 1.0F || dist > armorRadius + 1.0E-4)
+                        continue;
+                } else {
+                    if (dist > effectiveRadius)
+                        continue;
+                    double impact = (1.0 - dist / effectiveRadius) * effectiveRadius;
+                    if (impact <= state.getBlock().getExplosionResistance())
+                        continue;
                 }
                 targets.add(pos);
                 if (targets.size() >= MAX_BLOCKS_PER_EXPLOSION)
@@ -146,7 +148,7 @@ public final class ContraptionDamageHandler {
     }
 
     private static void damageSphere(ServerLevel level, LevelPlot plot, Vec3 center, double radius,
-                                     double multiplier, int maxBlocks, int rank) {
+                                     double multiplier, int maxBlocks, int column) {
         BlockPos min = BlockPos.containing(center.x - radius, center.y - radius, center.z - radius);
         BlockPos max = BlockPos.containing(center.x + radius, center.y + radius, center.z + radius);
         BoundingBox3ic bounds = plot.getBoundingBox();
@@ -168,10 +170,10 @@ public final class ContraptionDamageHandler {
                 continue;
             if (state.getDestroySpeed(level, pos) < 0)
                 continue;
-            // Бронеблоки SAB при регулируемом источнике не трогаем сферой:
-            // их разрушает ванильный/путь Sable + CBC с учётом таблицы уровней
+            // Блоки брони SAB при регулируемом столбце сферой не трогаем:
+            // их разрушает ванильный/путь Sable + радиусное правило таблицы
             // (иначе урон задваивается и броня теряет прочность).
-            if (rank != ArmorTiers.RANK_UNGOVERNED && ArmorTiers.tierOf(state) > 0)
+            if (column != ArmorTiers.COL_UNGOVERNED && ArmorTiers.tierOf(state) > 0)
                 continue;
             double impact = (1.0 - dist / radius) * radius * multiplier;
             if (impact <= state.getBlock().getExplosionResistance())
@@ -179,5 +181,23 @@ public final class ContraptionDamageHandler {
             level.destroyBlock(pos.immutable(), false);
             destroyed++;
         }
+    }
+
+    /**
+     * Фугас (+10%): одна стадия частичного урона центральному блоку брони SAB,
+     * который выстоял (added = toughness -> +1 стадия из 10).
+     */
+    private static void chipArmorBlock(ServerLevel level, Vec3 center) {
+        BlockPos pos = BlockPos.containing(center);
+        BlockState state = level.getBlockState(pos);
+        if (ArmorTiers.tierOf(state) <= 0)
+            return;
+        if (state.canBeReplaced() || state.getDestroySpeed(level, pos) < 0)
+            return;
+        float toughness = (float) BlockArmorPropertiesHandler.getProperties(state)
+                .toughness(level, state, pos.immutable(), true);
+        if (toughness <= 0)
+            return;
+        CreateBigCannons.BLOCK_DAMAGE.damageBlock(pos.immutable(), toughness, state, level);
     }
 }

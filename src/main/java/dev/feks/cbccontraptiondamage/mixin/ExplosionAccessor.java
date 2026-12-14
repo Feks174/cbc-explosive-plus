@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 
 /**
  * Доступ к источнику взрыва (private final Entity source), чтобы определить,
- * каким снарядом он вызван (см. ArmorTiers.rankOf).
+ * каким снарядом он вызван (см. ArmorTiers.columnOfExplosion).
  */
 @Mixin(Explosion.class)
 public interface ExplosionAccessor {
