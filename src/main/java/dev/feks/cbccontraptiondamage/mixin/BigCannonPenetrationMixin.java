@@ -3,14 +3,19 @@ package dev.feks.cbccontraptiondamage.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.feks.cbccontraptiondamage.ArmorTiers;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import net.minecraft.world.phys.BlockHitResult;
 import rbasamoyai.createbigcannons.block_armor_properties.BlockArmorPropertiesHandler;
 import rbasamoyai.createbigcannons.block_armor_properties.BlockArmorPropertiesProvider;
+import rbasamoyai.createbigcannons.munitions.ImpactExplosion;
 import rbasamoyai.createbigcannons.munitions.ProjectileContext;
 import rbasamoyai.createbigcannons.munitions.big_cannon.AbstractBigCannonProjectile;
 
@@ -44,6 +49,15 @@ public abstract class BigCannonPenetrationMixin {
     @Unique
     private int cbccontraptiondamage$armorDepthLeft;
 
+    /**
+     * 1.14.1: true, когда снаряд ОСТАНОВЛЕН бронёй SAB (шанс не сработал или глубина исчерпана).
+     * Ванильный CBC в этом случае создаёт сплэш-взрыв ImpactExplosion на 2 блока ЗА бронёй
+     * (spallLoc = hitLoc + velocity * 2), из-за чего ломаются блоки внутри постройки.
+     * Когда снаряд остановлен бронёй SAB, сплэш переносится на поверхность блока (hitLoc).
+     */
+    @Unique
+    private boolean cbccontraptiondamage$stoppedBySableArmor;
+
     @WrapOperation(method = "calculateBlockPenetration",
             at = @At(value = "INVOKE",
                     target = "Lrbasamoyai/createbigcannons/block_armor_properties/BlockArmorPropertiesHandler;getProperties(Lnet/minecraft/world/level/block/state/BlockState;)Lrbasamoyai/createbigcannons/block_armor_properties/BlockArmorPropertiesProvider;",
@@ -62,8 +76,10 @@ public abstract class BigCannonPenetrationMixin {
         int column = ArmorTiers.columnOf(projectileContext.projectile);
         if (column == ArmorTiers.COL_UNGOVERNED)
             return real;
-        if (column < 0)
+        if (column < 0) {
+            this.cbccontraptiondamage$stoppedBySableArmor = true;
             return ArmorTiers.INFINITE_ARMOR;
+        }
         if (!this.cbccontraptiondamage$armorDecided) {
             this.cbccontraptiondamage$armorDecided = true;
             this.cbccontraptiondamage$armorPenetrating = ((Entity) (Object) this).getRandom().nextFloat()
@@ -76,6 +92,35 @@ public abstract class BigCannonPenetrationMixin {
             this.cbccontraptiondamage$armorDepthLeft--;
             return ArmorTiers.ZERO_ARMOR;
         }
+        this.cbccontraptiondamage$stoppedBySableArmor = true;
         return ArmorTiers.INFINITE_ARMOR;
+    }
+
+    /**
+     * 1.14.1: сплэш-взрыв при остановке снаряда бронёй SAB переносится с точки ЗА бронёй
+     * (ваниль: hitLoc + velocity * 2) на поверхность блока. Сам сплэш далее регулируется
+     * радиусной таблицей (ExplosionDamageCalculatorMixin), а взрыватель (если есть) срабатывает
+     * отдельно в точке попадания (FuzedBigCannonProjectile.onImpact -> detonate).
+     */
+    @WrapOperation(method = "calculateBlockPenetration",
+            at = @At(value = "INVOKE",
+                    target = "Lrbasamoyai/createbigcannons/munitions/ImpactExplosion;<init>(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/damagesource/DamageSource;DDDDFFLnet/minecraft/world/level/Explosion$BlockInteraction;)V",
+                    remap = false),
+            require = 0, remap = false)
+    private ImpactExplosion cbccontraptiondamage$spallOnSurface(
+            Level level, Entity source, DamageSource damageSource,
+            double toBlowX, double toBlowY, double toBlowZ,
+            float blockRadius, float entityRadius, Explosion.BlockInteraction interaction,
+            Operation<ImpactExplosion> original,
+            ProjectileContext projectileContext, BlockState enclosingState, BlockHitResult blockHitResult) {
+        if (this.cbccontraptiondamage$stoppedBySableArmor && blockHitResult != null) {
+            Vec3 loc = blockHitResult.getLocation();
+            toBlowX = loc.x;
+            toBlowY = loc.y;
+            toBlowZ = loc.z;
+        }
+        this.cbccontraptiondamage$stoppedBySableArmor = false;
+        return original.call(level, source, damageSource, toBlowX, toBlowY, toBlowZ,
+                blockRadius, entityRadius, interaction);
     }
 }

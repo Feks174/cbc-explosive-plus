@@ -20,6 +20,7 @@ import rbasamoyai.createbigcannons.CreateBigCannons;
 import rbasamoyai.createbigcannons.block_armor_properties.BlockArmorPropertiesHandler;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -38,8 +39,9 @@ import java.util.Map;
  * внутри штуковины применяется радиусное правило таблицы RADIUS[col][tier],
  * т.к. ванильного пути для них не существует.
  *
- * Фугас (column 8): помимо радиусного разрушения наносит +10% урона (одну
- * стадию PartialBlockDamageManager) центральному блоку брони, который выстоял.
+ * Фугас (column 8): помимо радиусного разрушения накапливает ПОСТОЯННЫЙ урон (+10% за попадание,
+ * без восстановления со временем; 10 попаданий в один блок -> разрушение) центральному блоку
+ * брони, который выстоял.
  */
 public final class ContraptionDamageHandler {
 
@@ -49,6 +51,17 @@ public final class ContraptionDamageHandler {
      */
     private static final double REACH_FACTOR = 1.3;
     private static final int MAX_BLOCKS_PER_EXPLOSION = 400;
+
+    /**
+     * 1.14.1: постоянный счётчик фугасных чипов (+10% за попадание) по блокам брони SAB.
+     * В отличие от PartialBlockDamageManager CBC прогресс здесь НЕ затухает со временем:
+     * 10 попаданий фугасом в один и тот же блок -> блок разрушается. Ключ: измерение + позиция.
+     */
+    private static final Map<String, Integer> HE_CHIPS = new HashMap<>();
+    /** 10 попаданий x 10% = 100% -> разрушение. */
+    private static final int HE_CHIPS_TO_BREAK = 10;
+    /** Защита от переполнения памяти (позиции уже разрушенных/забытых блоков). */
+    private static final int HE_CHIPS_MAX_ENTRIES = 65536;
 
     private ContraptionDamageHandler() {
     }
@@ -184,20 +197,31 @@ public final class ContraptionDamageHandler {
     }
 
     /**
-     * Фугас (+10%): одна стадия частичного урона центральному блоку брони SAB,
-     * который выстоял (added = toughness -> +1 стадия из 10).
+     * Фугас (+10%): накапливается ПОСТОЯННО (1.14.1): каждое попадание фугаса по блоку брони SAB,
+     * который выстоял, добавляет +1 к постоянному счётчику; 10 попаданий -> блок разрушается.
+     * Прогресс не восстанавливается со временем (ванильный BLOCK_DAMAGE оставлен только для
+     * визуальных трещин - его прогресс затухает и до разрушения не доводит).
      */
     private static void chipArmorBlock(ServerLevel level, Vec3 center) {
         BlockPos pos = BlockPos.containing(center);
         BlockState state = level.getBlockState(pos);
         if (ArmorTiers.tierOf(state) <= 0)
             return;
-        if (state.canBeReplaced() || state.getDestroySpeed(level, pos) < 0)
+        if (state.isAir() || state.canBeReplaced() || state.getDestroySpeed(level, pos) < 0)
             return;
+        String key = level.dimension().location() + "|" + pos.asLong();
+        if (HE_CHIPS.size() > HE_CHIPS_MAX_ENTRIES)
+            HE_CHIPS.clear();
+        int chips = HE_CHIPS.merge(key, 1, Integer::sum);
+        if (chips >= HE_CHIPS_TO_BREAK) {
+            HE_CHIPS.remove(key);
+            level.destroyBlock(pos.immutable(), false);
+            return;
+        }
+        // Визуальные трещины от CBC (их прогресс затухает - реальное разрушение считает HE_CHIPS).
         float toughness = (float) BlockArmorPropertiesHandler.getProperties(state)
                 .toughness(level, state, pos.immutable(), true);
-        if (toughness <= 0)
-            return;
-        CreateBigCannons.BLOCK_DAMAGE.damageBlock(pos.immutable(), toughness, state, level);
+        if (toughness > 0)
+            CreateBigCannons.BLOCK_DAMAGE.damageBlock(pos.immutable(), toughness, state, level);
     }
 }
