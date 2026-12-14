@@ -312,4 +312,17 @@ public final class ArmorTiers {
             return 0F;
         return RADIUS[tier - 1][column];
     }
+
+    /**
+     * Максимальный радиус разрушения брони взрывом для столбца (по всем уровням брони).
+     * Используется для ограничения области сканирования мира.
+     */
+    public static int maxExplosionRadius(int column) {
+        if (column < 0 || column >= 14)
+            return 0;
+        int max = 0;
+        for (float[] row : RADIUS)
+            max = Math.max(max, (int) Math.ceil(row[column]));
+        return max;
+    }
 }

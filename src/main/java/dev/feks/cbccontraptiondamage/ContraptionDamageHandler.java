@@ -78,6 +78,9 @@ public final class ContraptionDamageHandler {
         double effectiveRadius = radius * REACH_FACTOR;
         applyToSableSubLevels(level, center, effectiveRadius, column);
         applyToCreateContraptions(level, center, effectiveRadius, column);
+        // 1.14.2: точное применение радиуса таблицы к блокам брони SAB в мире - ванильные лучи
+        // взрыва физически достают только ~4.8 блока от центра, а в таблице есть радиусы 10 и 15.
+        applyToWorldArmor(level, center, column);
         // Фугас: +10% центральному блоку брони, который выстоял.
         if (column == ArmorTiers.HE_PARTIAL_COLUMN)
             chipArmorBlock(level, center);
@@ -126,6 +129,10 @@ public final class ContraptionDamageHandler {
             if (contraption == null)
                 continue;
             Vec3 localCenter = entity.toLocalVector(center, 1.0f);
+            // 1.14.2: для радиусного правила таблицы центр тоже приводится к сетке блоков
+            // (позиция сущности смещена от центра блока, из-за чего соседние блоки при R=1
+            // оказывались дальше радиуса).
+            Vec3 localOrigin = Vec3.atCenterOf(BlockPos.containing(localCenter));
             List<BlockPos> targets = new ArrayList<>();
             for (Map.Entry<BlockPos, StructureBlockInfo> entry : contraption.getBlocks().entrySet()) {
                 BlockPos pos = entry.getKey();
@@ -142,7 +149,8 @@ public final class ContraptionDamageHandler {
                     if (column == ArmorTiers.COL_NONE)
                         continue;
                     float armorRadius = ArmorTiers.explosionRadius(column, tier);
-                    if (armorRadius < 1.0F || dist > armorRadius + 1.0E-4)
+                    double armorDist = Vec3.atCenterOf(pos).distanceTo(localOrigin);
+                    if (armorRadius < 1.0F || armorDist > armorRadius + 1.0E-4)
                         continue;
                 } else {
                     if (dist > effectiveRadius)
@@ -157,6 +165,42 @@ public final class ContraptionDamageHandler {
             }
             for (BlockPos pos : targets)
                 entity.setBlock(pos, new StructureBlockInfo(pos, Blocks.AIR.defaultBlockState(), null));
+        }
+    }
+
+    /**
+     * 1.14.2: точное радиусное правило таблицы для блоков брони SAB, стоящих в мире напрямую.
+     * Ванильные лучи взрыва (ServerExplosion) физически сэмплируют только ~4.8 блока от центра
+     * (16 шагов по 0.3) при любом радиусе ТНТ, поэтому дальние ячейки таблицы (радиус 5, 10, 15)
+     * раньше не доставались. Здесь броня разрушается строго по RADIUS[column][tier] от центра
+     * блока взрыва. Применяется в том же пространстве, где произошёл взрыв (мир или plot).
+     */
+    private static void applyToWorldArmor(ServerLevel level, Vec3 center, int column) {
+        if (column < 0)
+            return;
+        int maxRadius = ArmorTiers.maxExplosionRadius(column);
+        if (maxRadius < 1)
+            return;
+        BlockPos origin = BlockPos.containing(center);
+        Vec3 originCenter = Vec3.atCenterOf(origin);
+        int r = Math.min(maxRadius, 16);
+        int broken = 0;
+        for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-r, -r, -r), origin.offset(r, r, r))) {
+            if (broken >= MAX_BLOCKS_PER_EXPLOSION)
+                break;
+            BlockState state = level.getBlockState(pos);
+            int tier = ArmorTiers.tierOf(state);
+            if (tier <= 0)
+                continue;
+            float radius = ArmorTiers.explosionRadius(column, tier);
+            if (radius < 1.0F)
+                continue;
+            if (originCenter.distanceTo(Vec3.atCenterOf(pos)) > radius + 1.0E-4)
+                continue;
+            if (state.getDestroySpeed(level, pos) < 0)
+                continue;
+            level.destroyBlock(pos.immutable(), false);
+            broken++;
         }
     }
 

@@ -65,12 +65,16 @@ public abstract class ExplosionDamageCalculatorMixin {
         cir.setReturnValue(this.cbccontraptiondamage$withinRadius(explosion, pos, radius));
     }
 
-    /** Блок в радиусе разрушения: расстояние от центра взрыва до центра блока <= R >= 1. */
+    /**
+     * Блок в радиусе разрушения (1.14.2): расстояние от центра БЛОКА, в котором произошёл взрыв,
+     * до центра блока брони <= R. Раньше считалось от точной позиции сущности (ноги ТНТ, со
+     * смещением ~0.5 от центра блока), из-за чего соседние блоки при R=1 оказывались на
+     * расстоянии ~1.06-1.5 и не ломались.
+     */
     private boolean cbccontraptiondamage$withinRadius(Explosion explosion, BlockPos pos, float radius) {
         if (radius < 1.0F)
             return false;
-        Vec3 center = explosion.center();
-        double dist = center.distanceTo(Vec3.atCenterOf(pos));
-        return dist <= radius + 1.0E-4;
+        Vec3 origin = Vec3.atCenterOf(BlockPos.containing(explosion.center()));
+        return origin.distanceTo(Vec3.atCenterOf(pos)) <= radius + 1.0E-4;
     }
 }
