@@ -9,11 +9,13 @@ import net.minecraft.world.level.block.state.BlockState;
  * SAB ("Create: Steel armor blocks") закрытый мод, точные ID не опубликованы,
  * поэтому используются шаблоны, согласованные с пользователем:
  *  - SAB-пространство: namespace "sab"/"s_a_b" ИЛИ путь содержит "steel";
- *  - COMPOSITE: путь содержит "composite";
- *  - HEAVY: путь содержит "hardsteel"/"hard_steel" (подтверждено HANDOVER 1.14.5:
- *    все ID тяжёлой брони SAB 1.4.3 содержат hardsteel) или "nickel"
- *    (никелевая броня приравнена к тяжёлой по свойствам - запрос 1.16.0 п.7);
- *  - остальная SAB-броня (сталь, лёгкая, камуфляж, цветные) = SAB_ARMOR.
+ *  - COMPOSITE: путь содержит "copmosite" (реальный ID композитной брони SAB 1.4.3 -
+ *    s_a_b:copmositearmor, опечатка в самом SAB; проверено по jar SAB 1.4.3)
+ *    или "composite" (на случай исправления в будущих версиях SAB);
+ *  - HEAVY: путь содержит "hardsteel" (подтверждено по jar SAB 1.4.3: блоки тяжёлой
+ *    брони = hardsteelblock и цветные варианты) или "nickel" (s_a_b:nickelalloysteel,
+ *    никелевая броня приравнена к тяжёлой по свойствам - запрос 1.16.0 п.7);
+ *  - остальная SAB-броня (steelblock, lightsteelblock, doublesteelblock, камуфляж) = SAB_ARMOR.
  */
 public final class ArmorTiers {
 
@@ -29,7 +31,7 @@ public final class ArmorTiers {
         String path = loc.getPath();
         boolean sab = ns.equals("sab") || ns.equals("s_a_b");
         if (!sab && !path.contains("steel")) return Tier.NONE;
-        if (path.contains("composite")) return Tier.COMPOSITE;
+        if (path.contains("copmosite") || path.contains("composite")) return Tier.COMPOSITE;
         if (path.contains("hardsteel") || path.contains("hard_steel") || path.contains("nickel")) return Tier.HEAVY;
         return sab ? Tier.SAB_ARMOR : Tier.NONE;
     }

@@ -1,0 +1,16 @@
+{
+  "type": "create:compacting",
+  "heatRequirement": "superheated",
+  "ingredients": [
+    { "item": "s_a_b:steelblock" },
+    { "item": "s_a_b:steelblock" },
+    { "item": "s_a_b:steelblock" },
+    { "item": "s_a_b:steelblock" },
+    { "item": "tfmg:heavy_plate" },
+    { "item": "tfmg:heavy_plate" },
+    { "item": "tfmg:heavy_plate" }
+  ],
+  "results": [
+    { "item": "s_a_b:copmositearmor" }
+  ]
+}

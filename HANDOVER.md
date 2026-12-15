@@ -137,3 +137,40 @@ MountedAutocannonContraptionMixin (common), ContraptionWrenchClientMixin (client
 Вся логика есть в git-истории этого репо до коммита 1.15.0 включительно (матрицы — в
 `ArmorTiers.java` на теге 1.14.4/1.14.5, координатные фиксы — в ExplosionDamageCalculatorMixin
 и ContraptionDamageHandler 1.14.4). Точки входа для повторного внедрения описаны в §3.
+
+---
+
+## Дополнение 1.16.0 (фикс CI и реальные ID SAB, та же сессия)
+
+CI трижды падал на компиляции. Причины и исправления (API сверены по jar-ам: Mojang
+маппинги 1.21.1, neoforge-21.1.266-universal, CBC 5.11.7 декомпилирован CFR):
+
+1. `Explosion.radius` приватный в 1.21.1 → метод-аксессор `radius()` (mojmap, record-style).
+2. `ExplosionEvent.Detonate.getBlocks()` не существует → `getAffectedBlocks()`
+   (возвращает `explosion.getToBlow()`; список можно менять - событие срабатывает ДО
+   разрушения блоков, проверено по патчу NeoForge 1.21.1 Explosion.java). Второй
+   валидный вариант: `getToBlow()`.
+3. `CBCCfgMunitions.GriefState` тянет `net.createmod.catnip.config.ConfigBase`
+   (catnip НЕ в compile classpath) → проверка griefState убрана. Безопасно: мод
+   принудительно ставит munitions.damageRestriction=ALL_DAMAGE.
+4. `setBlock` при PENETRATE теперь с флагами 11 (как в ванильном CBC), не 3.
+
+**Реальные ID SAB 1.4.3** (jar скачан с Modrinth, VwYIUgbk/BuGLo3zw, namespace `s_a_b`):
+- композит = `s_a_b:copmositearmor` (ОПЕЧАТКА в SAB! не "composite");
+- тяжёлая = `hardsteelblock` + {color}hardsteelblock + camo/colored-варианты;
+- никель = `s_a_b:nickelalloysteel`; ArmourTiers обновлён (copmosite|composite).
+- Старые рецепты (sab:composite_block / sab:composite_steel_block) удалены,
+  новый: data/cbccontraptiondamage/recipe/copmositearmor.json - create:compacting,
+  superheated, 4x s_a_b:steelblock + 3x tfmg:heavy_plate -> s_a_b:copmositearmor
+  (тяжёлая = 3 steelblock + 2 heavy_plate; +30% = 3.9/2.6 -> 4/3).
+- Свойства: data/s_a_b/block_armor/nickelalloysteel.json = {"toughness":37,"hardness":2}
+  (равно hardsteelblock.json из SAB) - приравнивание никеля к тяжёлой.
+- ru_ru.json: 256 ключей block.s_a_b.* по реальным ID (семейства steel/doublesteel/
+  lightsteel/hardsteel + copmosite + nickel + цветные/камуфляжные варианты), старые
+  шаблонные block.sab.* удалены. Буквенные блоки brass_*/letter не переводились.
+
+Проверено по декомпиляту CBC 5.11.7: STOP-сплэш создаётся ВНУТРИ
+calculateBlockPenetration (ветка !blockBroken), поэтому миксин корректно дублирует
+его через handleCustomExplosion; вызывающий clipAndDamage при PENETRATE блок сам
+НЕ ломает (ломает метод calculateBlockPenetration) - setBlock в миксине обязателен;
+при STOP вызывающий обнуляет скорость и останавливает снаряд сам.

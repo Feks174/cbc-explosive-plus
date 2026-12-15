@@ -14,7 +14,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import rbasamoyai.createbigcannons.CreateBigCannons;
-import rbasamoyai.createbigcannons.config.CBCCfgMunitions;
 import rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile;
 import rbasamoyai.createbigcannons.munitions.ImpactExplosion;
 import rbasamoyai.createbigcannons.munitions.ProjectileContext;
@@ -59,8 +58,10 @@ public abstract class CannonArmorPenetrationMixin {
             this.cbccontraptiondamage$compositeDepth = 0;
             return; // ваниль
         }
-        boolean unbreakable = projectileContext.griefState() == CBCCfgMunitions.GriefState.NO_DAMAGE
-                || state.getDestroySpeed(level, pos) == -1;
+        // griefState не проверяется: мод принудительно ставит munitions.damageRestriction=ALL_DAMAGE
+        // (CbcContraptionDamage), а прямая ссылка на CBCCfgMunitions тянет в компиляцию
+        // недоступный catnip ConfigBase (урок CI 1.16.0).
+        boolean unbreakable = state.getDestroySpeed(level, pos) == -1;
         if (unbreakable) {
             this.cbccontraptiondamage$compositeDepth = 0;
             return; // ваниль: неразрушимое остаётся неразрушимым
@@ -114,7 +115,7 @@ public abstract class CannonArmorPenetrationMixin {
     @Unique
     private AbstractCannonProjectile.ImpactResult cbccontraptiondamage$penetrate(Level level, BlockPos pos) {
         if (!level.isClientSide)
-            level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+            level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 11);
         return new AbstractCannonProjectile.ImpactResult(AbstractCannonProjectile.ImpactResult.KinematicOutcome.PENETRATE, false);
     }
 }

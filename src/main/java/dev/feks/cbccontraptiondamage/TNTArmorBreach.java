@@ -39,8 +39,8 @@ public final class TNTArmorBreach {
         Entity source = event.getExplosion().getDirectSourceEntity();
         if (!(source instanceof PrimedTnt) && !(source instanceof MinecartTNT)) return;
 
-        float radius = event.getExplosion().radius;
-        List<BlockPos> toBlow = event.getBlocks();
+        float radius = event.getExplosion().radius();
+        List<BlockPos> toBlow = event.getAffectedBlocks();
 
         // Композитная броня ТНТ не пробивается - убрать её из разрушений
         toBlow.removeIf(p -> ArmorTiers.tier(cbccontraptiondamage$safeState(slevel, p)) == ArmorTiers.Tier.COMPOSITE);
