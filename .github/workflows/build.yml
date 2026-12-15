@@ -33,10 +33,13 @@ jobs:
           gradle-version: '8.10.2'
 
       - name: Build
-        run: gradle build --no-daemon
+        run: |
+          gradle build --no-daemon > build.log 2>&1 || { tail -120 build.log >> "$GITHUB_STEP_SUMMARY"; exit 1; }
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: cbccontraptiondamage-1.16.0
-          path: build/libs/*.jar
+          path: |
+            build/libs/*.jar
+            build.log
