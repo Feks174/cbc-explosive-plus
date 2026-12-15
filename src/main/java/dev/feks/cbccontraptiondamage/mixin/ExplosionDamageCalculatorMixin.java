@@ -1,10 +1,16 @@
 package dev.feks.cbccontraptiondamage.mixin;
 
 import dev.feks.cbccontraptiondamage.ArmorTiers;
+import dev.ryanhcode.sable.Sable;
+import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.sublevel.SubLevel;
+import dev.ryanhcode.sable.sublevel.plot.LevelPlot;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.ExplosionDamageCalculator;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
@@ -24,7 +30,16 @@ import java.util.Optional;
  *  - блок брони SAB за этим радиусом -> почти бесконечное сопротивление (лучи взрыва
  *    гаснут о броню), блок не разрушается;
  *  - R = 0 -> броню данного взрыва не разрушить вовсе;
+ *  - ФУГАС (column 8): броню взрывом напрямую НЕ разрушает - в радиусе таблицы фугас
+ *    накапливает +10% урона (см. ContraptionDamageHandler), разрушение на 10-м попадании;
  *  - источники вне таблицы (TACZ, крипер, бед...) -> без изменений.
+ *
+ * 1.14.4, ВАЖНО про Sable: Sable пере-проигрывает лучи взрыва в plot-координатах (блоки
+ * физических построек хранятся в том же мире на ~20 млн блоков) и вызывает этот калькулятор
+ * с plot-координатой блока. Центр же взрыва - в мировых координатах. Раньше расстояние
+ * считалось между точками из РАЗНЫХ систем координат (всегда ~20 млн) -> броня физических
+ * построек считалась неуязвимой, а таблица радиусов не работала. Теперь, если позиция блока
+ * лежит в plot-области подуровня, центр взрыва пересчитывается в plot-координаты.
  *
  * Столбец определяется ArmorTiers.columnOfExplosion (по классу взрыва или источнику).
  */
@@ -42,6 +57,11 @@ public abstract class ExplosionDamageCalculatorMixin {
                 ((ExplosionAccessor) explosion).cbccontraptiondamage$getSource());
         if (column == ArmorTiers.COL_UNGOVERNED)
             return;
+        // Фугас: броню взрывом напрямую не ломаем - только накопление (+10% за попадание).
+        if (column == ArmorTiers.COL_HE) {
+            cir.setReturnValue(Optional.of(ArmorTiers.INFINITE_RESISTANCE));
+            return;
+        }
         float radius = ArmorTiers.explosionRadius(column, tier);
         if (this.cbccontraptiondamage$withinRadius(explosion, pos, radius)) {
             cir.setReturnValue(Optional.of(0.0F));
@@ -61,6 +81,11 @@ public abstract class ExplosionDamageCalculatorMixin {
                 ((ExplosionAccessor) explosion).cbccontraptiondamage$getSource());
         if (column == ArmorTiers.COL_UNGOVERNED)
             return;
+        // Фугас: броню взрывом напрямую не ломаем - только накопление (+10% за попадание).
+        if (column == ArmorTiers.COL_HE) {
+            cir.setReturnValue(false);
+            return;
+        }
         float radius = ArmorTiers.explosionRadius(column, tier);
         cir.setReturnValue(this.cbccontraptiondamage$withinRadius(explosion, pos, radius));
     }
@@ -74,7 +99,42 @@ public abstract class ExplosionDamageCalculatorMixin {
     private boolean cbccontraptiondamage$withinRadius(Explosion explosion, BlockPos pos, float radius) {
         if (radius < 1.0F)
             return false;
-        Vec3 origin = Vec3.atCenterOf(BlockPos.containing(explosion.center()));
+        Vec3 origin = this.cbccontraptiondamage$origin(explosion, pos);
         return origin.distanceTo(Vec3.atCenterOf(pos)) <= radius + 1.0E-4;
+    }
+
+    /**
+     * 1.14.4: центр взрыва в системе координат блока pos. Для обычных блоков мира - центр блока,
+     * содержащего взрыв. Для блоков plot-пространства Sable - центр взрыва, пересчитанный
+     * в plot-координаты подуровня (см. javadoc класса).
+     */
+    private Vec3 cbccontraptiondamage$origin(Explosion explosion, BlockPos pos) {
+        Vec3 worldCenter = explosion.center();
+        Level level = ((ExplosionAccessor) explosion).cbccontraptiondamage$getLevel();
+        if (level instanceof ServerLevel serverLevel) {
+            SubLevel subLevel = cbccontraptiondamage$plotContaining(serverLevel, pos);
+            if (subLevel != null)
+                return Vec3.atCenterOf(BlockPos.containing(
+                        subLevel.logicalPose().transformPositionInverse(worldCenter)));
+        }
+        return Vec3.atCenterOf(BlockPos.containing(worldCenter));
+    }
+
+    /** Подуровень, чья plot-область содержит позицию pos (проверка по XZ). */
+    private static SubLevel cbccontraptiondamage$plotContaining(ServerLevel level, BlockPos pos) {
+        SubLevelContainer container = SubLevelContainer.getContainer(level);
+        if (container == null)
+            return null;
+        Vec3 test = new Vec3(pos.getX() + 0.5, 0.0, pos.getZ() + 0.5);
+        for (SubLevel subLevel : container.getAllSubLevels()) {
+            if (subLevel.isRemoved())
+                continue;
+            LevelPlot plot = subLevel.getPlot();
+            if (plot == null)
+                continue;
+            if (plot.contains(test))
+                return subLevel;
+        }
+        return null;
     }
 }
