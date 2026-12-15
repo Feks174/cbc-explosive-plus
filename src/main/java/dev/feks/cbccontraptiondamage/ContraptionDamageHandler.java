@@ -67,6 +67,16 @@ public final class ContraptionDamageHandler {
     }
 
     /**
+     * 1.14.3: загружен ли чанк (БЕЗ генерации). Ванильный getBlockState на незагруженном чанке
+     * синхронно генерирует его; в plot-координатах Sable (~20 млн блоков) это зависало игру и
+     * валило генерацию мира (Aquifer ArrayIndexOutOfBoundsException). Любой прямой доступ к
+     * миру из этого класса обязан сначала проверять этот флаг.
+     */
+    private static boolean chunkLoaded(ServerLevel level, BlockPos pos) {
+        return level.getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4);
+    }
+
+    /**
      * column - столбец таблицы пробития (ArmorTiers.columnOfExplosion).
      * Для блоков брони SAB при регулируемом столбце сфера применяет радиусное
      * правило таблицы; их разрушение в мире/plot-пространстве также выполняет
@@ -182,12 +192,26 @@ public final class ContraptionDamageHandler {
         if (maxRadius < 1)
             return;
         BlockPos origin = BlockPos.containing(center);
+        if (!chunkLoaded(level, origin))
+            return;
         Vec3 originCenter = Vec3.atCenterOf(origin);
         int r = Math.min(maxRadius, 16);
         int broken = 0;
+        int lastCX = Integer.MIN_VALUE;
+        int lastCZ = Integer.MIN_VALUE;
+        boolean lastLoaded = false;
         for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-r, -r, -r), origin.offset(r, r, r))) {
             if (broken >= MAX_BLOCKS_PER_EXPLOSION)
                 break;
+            int cx = pos.getX() >> 4;
+            int cz = pos.getZ() >> 4;
+            if (cx != lastCX || cz != lastCZ) {
+                lastCX = cx;
+                lastCZ = cz;
+                lastLoaded = chunkLoaded(level, pos);
+            }
+            if (!lastLoaded)
+                continue;
             BlockState state = level.getBlockState(pos);
             int tier = ArmorTiers.tierOf(state);
             if (tier <= 0)
@@ -214,6 +238,9 @@ public final class ContraptionDamageHandler {
             return;
 
         int destroyed = 0;
+        int lastCX = Integer.MIN_VALUE;
+        int lastCZ = Integer.MIN_VALUE;
+        boolean lastLoaded = false;
         for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
             if (destroyed >= maxBlocks)
                 break;
@@ -221,6 +248,15 @@ public final class ContraptionDamageHandler {
             if (dist > radius)
                 continue;
             if (!plot.contains(new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5)))
+                continue;
+            int cx = pos.getX() >> 4;
+            int cz = pos.getZ() >> 4;
+            if (cx != lastCX || cz != lastCZ) {
+                lastCX = cx;
+                lastCZ = cz;
+                lastLoaded = chunkLoaded(level, pos);
+            }
+            if (!lastLoaded)
                 continue;
             BlockState state = level.getBlockState(pos);
             if (state.isAir())
@@ -248,6 +284,8 @@ public final class ContraptionDamageHandler {
      */
     private static void chipArmorBlock(ServerLevel level, Vec3 center) {
         BlockPos pos = BlockPos.containing(center);
+        if (!chunkLoaded(level, pos))
+            return;
         BlockState state = level.getBlockState(pos);
         if (ArmorTiers.tierOf(state) <= 0)
             return;
