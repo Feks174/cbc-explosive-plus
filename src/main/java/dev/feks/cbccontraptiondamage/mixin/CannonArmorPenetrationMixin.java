@@ -1,0 +1,120 @@
+package dev.feks.cbccontraptiondamage.mixin;
+
+import dev.feks.cbccontraptiondamage.ArmorTiers;
+import net.minecraft.core.BlockPos;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import rbasamoyai.createbigcannons.CreateBigCannons;
+import rbasamoyai.createbigcannons.config.CBCCfgMunitions;
+import rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile;
+import rbasamoyai.createbigcannons.munitions.ImpactExplosion;
+import rbasamoyai.createbigcannons.munitions.ProjectileContext;
+import rbasamoyai.createbigcannons.munitions.big_cannon.AbstractBigCannonProjectile;
+import rbasamoyai.createbigcannons.munitions.big_cannon.ap_shell.APShellProjectile;
+import rbasamoyai.createbigcannons.munitions.big_cannon.ap_shot.APShotProjectile;
+import rbasamoyai.createbigcannons.munitions.big_cannon.solid_shot.SolidShotProjectile;
+
+/**
+ * 1.16.0: правила снарядов против брони SAB (строго по запросу пользователя):
+ *  - solid_shot ("Тяжелый снаряд") НЕ пробивает тяжёлую броню (hardsteel/nickel) - STOP;
+ *  - ap_shell ("Каморный снаряд") при контакте с тяжёлой бронёй не пробивает её и
+ *    производит взрыв радиуса 1 в точке контакта ("в 1 блоке радиуса от себя");
+ *  - composite: ap_shell пробивает 1 блок композитной брони, ap_shot ("Сплошной
+ *    снаряд") - 2 блока в глубину; дальше - остановка со стандартным сплэшем;
+ *  - прочие снаряды и прочая броня - ванильное поведение CBC.
+ *
+ * Точка входа проверена по исходникам CBC 5.11.7 (GitHub Cannoneers-of-Create):
+ * AbstractBigCannonProjectile#calculateBlockPenetration(ProjectileContext, BlockState, BlockHitResult).
+ * Инжект HEAD+cancellable, без @Shadow: STOP-репликация массой/взрывом через
+ * публичные API (setProjectileMass, indirectArtilleryFire, handleCustomExplosion).
+ * Урок 1.12.2: никаких @WrapOperation с неверным числом аргументов.
+ * Урок 1.14.3: прямой доступ к блокам только по уже загруженным координатам -
+ * здесь состояние блока уже получено вызывающим кодом, чанки гарантированно есть.
+ */
+@Mixin(value = AbstractBigCannonProjectile.class, remap = false)
+public abstract class CannonArmorPenetrationMixin {
+
+    @Unique
+    private int cbccontraptiondamage$compositeDepth = 0;
+
+    @Inject(method = "calculateBlockPenetration", at = @At("HEAD"), cancellable = true)
+    private void cbccontraptiondamage$customArmorRules(ProjectileContext projectileContext, BlockState state,
+                                                       BlockHitResult blockHitResult,
+                                                       CallbackInfoReturnable<AbstractCannonProjectile.ImpactResult> cir) {
+        AbstractBigCannonProjectile self = (AbstractBigCannonProjectile) (Object) this;
+        Level level = self.level();
+        BlockPos pos = blockHitResult.getBlockPos();
+        ArmorTiers.Tier tier = ArmorTiers.tier(state);
+
+        if (tier == ArmorTiers.Tier.NONE) {
+            this.cbccontraptiondamage$compositeDepth = 0;
+            return; // ваниль
+        }
+        boolean unbreakable = projectileContext.griefState() == CBCCfgMunitions.GriefState.NO_DAMAGE
+                || state.getDestroySpeed(level, pos) == -1;
+        if (unbreakable) {
+            this.cbccontraptiondamage$compositeDepth = 0;
+            return; // ваниль: неразрушимое остаётся неразрушимым
+        }
+
+        // Тяжёлый снаряд не пробивает тяжёлую броню: STOP (без отскока)
+        if (self instanceof SolidShotProjectile && tier == ArmorTiers.Tier.HEAVY) {
+            cir.setReturnValue(this.cbccontraptiondamage$stop(self, level, state, blockHitResult, 2.0f, 2.0f, false));
+            return;
+        }
+        // Каморный снаряд у тяжёлой брони: STOP + взрыв радиуса 1 от себя
+        if (self instanceof APShellProjectile && tier == ArmorTiers.Tier.HEAVY) {
+            cir.setReturnValue(this.cbccontraptiondamage$stop(self, level, state, blockHitResult, 1.0f, 1.0f, true));
+            return;
+        }
+        // Композитная броня: ap_shell - 1 блок, ap_shot - 2 блока в глубину
+        if (tier == ArmorTiers.Tier.COMPOSITE) {
+            int maxDepth = self instanceof APShotProjectile ? 2 : (self instanceof APShellProjectile ? 1 : 0);
+            if (maxDepth > 0 && this.cbccontraptiondamage$compositeDepth < maxDepth) {
+                this.cbccontraptiondamage$compositeDepth++;
+                cir.setReturnValue(this.cbccontraptiondamage$penetrate(level, pos));
+                return;
+            }
+            if (maxDepth > 0) {
+                cir.setReturnValue(this.cbccontraptiondamage$stop(self, level, state, blockHitResult, 2.0f, 2.0f, false));
+                return;
+            }
+            this.cbccontraptiondamage$compositeDepth = 0;
+        }
+    }
+
+    @Unique
+    private AbstractCannonProjectile.ImpactResult cbccontraptiondamage$stop(AbstractBigCannonProjectile self, Level level,
+                                                                            BlockState state, BlockHitResult hit,
+                                                                            float power, float entityPower, boolean atHit) {
+        self.setProjectileMass(0);
+        Vec3 hitLoc = hit.getLocation();
+        Vec3 dir = self.getDeltaMovement();
+        Vec3 loc = atHit ? hitLoc : hitLoc.add(dir.normalize().scale(2));
+        if (!level.isClientSide) {
+            ImpactExplosion explosion = new ImpactExplosion(level, self, self.indirectArtilleryFire(false),
+                    loc.x, loc.y, loc.z, power, entityPower, Explosion.BlockInteraction.KEEP);
+            CreateBigCannons.handleCustomExplosion(level, explosion);
+            var sound = state.getSoundType();
+            level.playSound(null, loc.x, loc.y, loc.z, sound.getBreakSound(), SoundSource.BLOCKS,
+                    sound.getVolume(), sound.getPitch());
+        }
+        return new AbstractCannonProjectile.ImpactResult(AbstractCannonProjectile.ImpactResult.KinematicOutcome.STOP, false);
+    }
+
+    @Unique
+    private AbstractCannonProjectile.ImpactResult cbccontraptiondamage$penetrate(Level level, BlockPos pos) {
+        if (!level.isClientSide)
+            level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+        return new AbstractCannonProjectile.ImpactResult(AbstractCannonProjectile.ImpactResult.KinematicOutcome.PENETRATE, false);
+    }
+}

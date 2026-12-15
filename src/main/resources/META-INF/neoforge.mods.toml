@@ -4,9 +4,9 @@ license="MIT"
 
 [[mods]]
 modId="cbccontraptiondamage"
-version="1.15.0"
+version="1.16.0"
 displayName="CBC Contraption Damage"
-description='''Makes Create Big Cannons damage work equally on Sable-physical builds and Create contraptions, exactly by standard CBC rules: forces CBC server config damageRestriction=ALL_DAMAGE and disables cannon recoil. Projectiles inherit carrier velocity. Wrench disassembly of wrecks. No custom damage tables - vanilla CBC/Sable damage only.'''
+description='''Create Big Cannons damage and armor tweaks for Sable physical builds: forced CBC config (ALL_DAMAGE, no recoil), carrier velocity inheritance, wreck disassembly. 1.16.0: AP shell detonates with radius-1 blast on heavy armor contact; solid shot cannot penetrate heavy armor; AP shell penetrates 1 composite armor block, AP shot 2 blocks; TNT and TNT minecarts breach all SAB armor except composite on physical builds; nickel armor treated as heavy; composite armor crafting; Russian names for SAB armor blocks.''' 
 
 [[dependencies.cbccontraptiondamage]]
     modId="neoforge"

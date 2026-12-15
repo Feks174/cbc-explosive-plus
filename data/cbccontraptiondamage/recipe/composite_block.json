@@ -1,0 +1,13 @@
+{
+  "type": "create:compacting",
+  "ingredients": [
+    { "item": "tfmg:heavy_plate" },
+    { "item": "tfmg:heavy_plate" },
+    { "item": "tfmg:heavy_plate" },
+    { "item": "tfmg:heavy_plate" },
+    { "item": "tfmg:heavy_plate" }
+  ],
+  "results": [
+    { "item": "sab:composite_block" }
+  ]
+}

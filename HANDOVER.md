@@ -1,5 +1,42 @@
 # Отчёт для продолжения работы (handover) — cbccontraptiondamage
 
+Дата: сессия после версии 1.15.0. Версия **1.16.0** — текущая.
+
+## 0. 1.16.0: снаряды против SAB-брони, ТНТ-пробитие, крафт композита, переводы
+
+Запрос пользователя (выполнен строго по списку). Новое:
+
+1. **ArmorTiers.java** — классификация блоков SAB по ID (шаблоны, т.к. SAB закрыт):
+   namespace `sab`/`s_a_b` или путь содержит `steel`; COMPOSITE = путь содержит
+   `composite`; HEAVY = `hardsteel`/`hard_steel`/`nickel` (никелевая = тяжёлая по свойствам,
+   п.7 запроса); остальное SAB = SAB_ARMOR.
+2. **CannonArmorPenetrationMixin** (target: AbstractBigCannonProjectile.calculateBlockPenetration,
+   @Inject HEAD cancellable, без @Shadow):
+   - solid_shot vs HEAVY — STOP (не пробивает тяжёлую броню), репликация ванильного
+     стоп-сплэша power 2 в spallLoc = hit + 2*vel (impactPos не выставляется - см. риски);
+   - ap_shell vs HEAVY — STOP + взрыв power 1/1 в точке контакта («радиус 1 от себя»);
+   - composite: ap_shot пробивает 2 блока подряд (@Unique счётчик depth, сброс на любом
+     не-composite), ap_shell — 1 блок; дальше STOP со сплэшем power 2.
+   - Если миксин не найдёт метод (require по умолчанию 1 в injectors) — краш при запуске,
+     проверить лог.
+3. **TNTArmorBreach** (NeoForge ExplosionEvent.Detonate): если источник PrimedTnt или
+   MinecartTNT: composite убирается из списка разрушений; вся прочая SAB-броня в сфере
+   радиуса взрыва ДОБАВЛЯЕТСЯ к разрушению (мир + plot-пространство через
+   CBCCompatTransformers.transformBlockPos). Обязателен chunk-guard
+   `hasChunk(x>>4, z>>4)` (урок 1.14.3). Explosion.radius/getDirectSourceEntity —
+   проверить существование при компиляции.
+4. **Крафт композита** (data/cbccontraptiondamage/recipe/): create:compacting,
+   5x tfmg:heavy_plate -> композитный блок (тяжёлая = 4 плиты, +30% = 5.2, округлено до 5).
+   Два файла под варианты ID результата: sab:composite_block и sab:composite_steel_block.
+5. **Переводы ru_ru.json**: шаблонные ключи block.sab.* и block.s_a_b.* для
+   тяжёлой/композитной/никелевой брони + 16 цветных вариантов + ступени/плиты.
+   Лишние ключи безвредны; точные ID блоков SAB не проверены (мод закрыт) — при
+   неверных ID запросить у пользователя F3+H.
+
+Риски: ID блоков SAB и tfmg:heavy_plate не подтверждены; Explosion.radius;
+ mixin target calculateBlockPenetration существует в CBC 5.11.7 (проверено по исходникам GitHub Cannoneers-of-Create/CreateBigCannons).
+
+
 Дата: сессия после версии 1.14.5. Версия **1.15.0** — точка отката.
 
 ## 1. Текущее состояние мода (1.15.0)

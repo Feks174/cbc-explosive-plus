@@ -8,6 +8,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import org.slf4j.Logger;
@@ -15,23 +16,11 @@ import org.slf4j.Logger;
 import java.util.List;
 
 /**
- * 1.15.0: ВСЕ кастомные изменения повреждений (таблица пробития брони SAB, чипы фугаса,
- * радиусные проходы, перенос сплэша) УДАЛЕНЫ - урон везде ванильный CBC + Sable.
- * Мод делает только:
- *  1) Принудительно выставляет настройки Create Big Cannons при каждой загрузке
- *     и перезагрузке серверного конфига:
- *      - munitions.damageRestriction = ALL_DAMAGE  (урон по всему, в т.ч. по
- *        физ-постройкам Sable и штуковинам Create - так урон там равен урону
- *        по обычным блокам мира);
- *      - cannons.bigCannonRecoilScale = 0          (отдача больших пушек выключена);
- *      - cannons.autocannonRecoilScale = 0         (отдача автопушек выключена).
- *  2) Наследование скорости снарядами от носителя (CarrierVelocity,
- *     MountedBigCannon/AutocannonContraptionMixin).
- *  3) Разборка wreck'ов гаечным ключом (WreckDisassembly).
- * Ванильные CBC/Sable сами корректно считают урон по физ-постройкам: Sable хранит
- * блоки в plot-координатах того же мира, отдаёт их через хуки ServerChunkCache и
- * пере-проигрывает лучи взрывов с тем же vanilla damageCalculator.
- * Оригинальный jar CBC не изменяется.
+ * 1.15.0: конфиг CBC (ALL_DAMAGE, отдача 0), наследование скорости носителя,
+ * разборка wreck'ов.
+ * 1.16.0: правила снарядов против SAB-брони (CannonArmorPenetrationMixin) и
+ * пробитие ТНТ/ТНТ-вагонеток через всю SAB-броню кроме композитной (TNTArmorBreach,
+ * ExplosionEvent.Detonate). Оригинальный jar CBC не изменяется.
  */
 @Mod(CbcContraptionDamage.MOD_ID)
 public final class CbcContraptionDamage {
@@ -44,6 +33,7 @@ public final class CbcContraptionDamage {
         modEventBus.addListener(this::onLoading);
         modEventBus.addListener(this::onReloading);
         modEventBus.addListener(this::registerPayloads);
+        NeoForge.EVENT_BUS.addListener(TNTArmorBreach::onDetonate);
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent event) {
