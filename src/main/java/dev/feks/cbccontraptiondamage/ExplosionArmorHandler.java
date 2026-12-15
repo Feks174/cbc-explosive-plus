@@ -12,7 +12,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
-import rbasamoyai.createbigcannons.CBCCompatTransformers;
 
 import java.util.List;
 
@@ -20,14 +19,14 @@ import java.util.List;
  * 1.17.0 (полная переработка правил взрывов против брони, строго по запросу):
  *
  *  - ТНТ / ТНТ-вагонетка ("динамит"): броня (кроме композитной) ломается В ПРЯМУЮ
- *    в сфере диаметром 2 блока (радиус 1) от центра взрыва - в обычном мире,
- *    в физичных постройках (плот-координаты Sable) и, для урона по собранным
- *    штуковинам, через собственный конвейер CBC; броня дальше диаметра 2 и
- *    композитная броня защищаются (удаляются из списка разрушений взрыва);
- *  - все прочие взрывы ("снаряды как бомбы": взрывы снарядов CBC, бомбы Sable,
- *    криперы и т.п.): броня НЕ разрушается взрывом вообще - урон броне наносится
- *    только прямым кинетическим попаданием по правилам ArmorTiers
- *    (исправление урона снарядов-бомб по физичным постройкам с бронёй).
+ *    в сфере диаметром 2 блока (радиус 1) от центра взрыва - в обычном мире и
+ *    в физичных постройках (плот-координаты Sable); броня дальше диаметра 2 и
+ *    композитная броня защищаются (удаляются из списка разрушений взрыва), прочие
+ *    блоки построек разрушаются ванильным конвейером (равносильный урон);
+ *  - все прочие взрывы ("снаряды как бомбы"): обычный урон по постройкам,
+ *    взрывом не разрушается только композитная броня. 1.17.0 снимал из списков
+ *    ВСЮ броню - корабли из бронеблоков переставали получать урон от снарядов,
+ *    исправлено (урон снарядами восстановлен).
  *
  * Совместимость с Explosion Overhaul (0.2.3.0): его Detonate-обработчик
  * перестраивает/чистит список разрушений, поэтому:
@@ -38,7 +37,8 @@ import java.util.List;
  *    кратеры EO не трогают броню.
  *
  * Плот-координаты Sable: блоки физ-построек лежат в том же ServerLevel;
- * перевод мировой точки в плот - CBCCompatTransformers.transformBlockPos.
+ * перевод мировой точки в плот - Sable (logicalPose.transformPositionInverse);
+ * CBC-трансформер делает обратное (плот -> мир).
  * Урок 1.14.3: доступ к блокам по плот-координатам - только с guard'ом
  * на загруженность чанка (hasChunk), иначе синхронная генерация чанков.
  */
@@ -77,8 +77,10 @@ public final class ExplosionArmorHandler {
                 return p.distToCenterSqr(event.getExplosion().center()) > BREACH_RADIUS_SQR;
             });
         } else {
-            // Снаряды-бомбы и прочие взрывы: броню взрывом не разрушаем
-            toBlow.removeIf(p -> ArmorTiers.tier(safeState(chunks, p)) != ArmorTiers.Tier.NONE);
+            // 1.17.1: снаряды-бомбы и прочие взрывы наносят кораблям обычный урон
+            // (раньше здесь снималась ВСЯ броня - корабли из бронеблоков вообще
+            // не получали урона); взрывом не разрушается только композитная броня
+            toBlow.removeIf(p -> ArmorTiers.tier(safeState(chunks, p)) == ArmorTiers.Tier.COMPOSITE);
         }
     }
 
@@ -87,8 +89,10 @@ public final class ExplosionArmorHandler {
         ServerChunkCache chunks = level.getChunkSource();
         BlockPos centerPos = new BlockPos(Mth.floor(center.x), Mth.floor(center.y), Mth.floor(center.z));
         destroyArmorInSphere(level, chunks, centerPos, true);
-        BlockPos plotCenter = CBCCompatTransformers.transformBlockPos(level, centerPos);
-        destroyArmorInSphere(level, chunks, plotCenter, false);
+        // 1.17.1: мир -> плот через Sable (transformPositionInverse); CBC-трансформер
+        // делает обратное (плот -> мир), раньше координаты перевирались
+        BlockPos plotCenter = SableCarrierVelocity.worldToPlotBlock(level, center);
+        if (plotCenter != null) destroyArmorInSphere(level, chunks, plotCenter, false);
     }
 
     private static void destroyArmorInSphere(ServerLevel level, ServerChunkCache chunks, BlockPos center, boolean drops) {

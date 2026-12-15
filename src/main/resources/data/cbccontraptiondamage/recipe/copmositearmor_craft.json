@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    { "item": "s_a_b:steelblock" },
+    { "item": "s_a_b:steelblock" },
+    { "item": "s_a_b:steelblock" },
+    { "item": "s_a_b:steelblock" },
+    { "item": "tfmg:heavy_plate" },
+    { "item": "tfmg:heavy_plate" },
+    { "item": "tfmg:heavy_plate" }
+  ],
+  "result": { "id": "s_a_b:copmositearmor", "count": 1 }
+}

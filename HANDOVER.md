@@ -266,3 +266,43 @@ cbccontraptiondamage-1.16.1).
    "Двойной стальной броневой блок" -> "Блок двуслойной брони" (61 ключ).
 7. TNTArmorBreach.java удалён, вместо него ExplosionArmorHandler (то же событие,
    новая логика); CbcContraptionDamage регистрирует LOWEST + ServerAboutToStartEvent.
+
+
+## 1.17.1 (фикс "нет урона по физ-постройкам" + рабочий крафт композита)
+
+1. **ГЛАВНАЯ ПРИЧИНА «не работает крафт/броня»: папка data/ лежала в КОРНЕ
+   репозитория**, а не в src/main/resources/ - moddev пакует в jar только
+   src/main/resources, поэтому ВСЕ дата-файлы (block_armor переопределения
+   незерита/незер-стали/никеля и compacting-рецепт) НИКОГДА не попадали в jar.
+   Исправлено: data/ перенесена в src/main/resources/data/.
+2. **Снаряды-бомбы снова наносят урон кораблям**: 1.17.0 в не-TNT ветке снимала
+   из toBlow ВСЮ броню - корабли, собранные из бронеблоков, не получали вообще
+   никакого урона. Теперь не-TNT взрывы снимают из toBlow только КОМПОЗИТ.
+3. **Трансформация координат динамита исправлена**: CBCCompatTransformers.
+   transformBlockPos (SableCompat.transformFromShip) делает ПЛОТ -> МИР, а 1.17.0
+   использовал его как мир -> плот => мусорные координаты, динамит не пробивал
+   броню физ-построек. Правильно: SableCarrierVelocity.worldToPlotBlock() -
+   Sable.HELPER.getContaining(level, worldPos) -> subLevel.logicalPose() ->
+   Pose3dc.transformPositionInverse(Vec3) -> Vec3 (метод в companion.jar есть,
+   принимает Minecraft Vec3). worldToPlotBlock добавлен в SableCarrierVelocity.
+4. **Explosion Overhaul: режим VANILLA для наших взрывов** (новое в
+   ExplosionOverhaulCompat.injectSourceModes(), рефлексия): приватная карта
+   ExplosionOverhaul.SOURCE_MODES (sourceId -> ExplosionSourceMode), константа
+   VANILLA enum'а ExplosionSourceMode; наши id (все entity types namespace
+   createbigcannons + minecraft:tnt + minecraft:tnt_minecart) -> VANILLA.
+   В VANILLA EO-обработчик onExplosion делает ранний return (проверено по
+   декомпиляту: ServerExplosionHandler.onExplosion, строка с getSourceMode ==
+   VANILLA -> return) и НЕ трогает toBlow - урон по физ-постройкам идёт
+   ванильным конвейером без потерь записей кораблей. Инжекция на
+   ServerAboutToStartEvent (после EO commonSetup -> loadSourceModesFromJson,
+   который делает SOURCE_MODES.clear() - поэтому раньше нельзя).
+   ВНИМАНИЕ: EO проверяет sourceId = id entity type direct-source сущности;
+   взрывы БЕЗ direct-source (sourceId="generic") EO продолжает обрабатывать
+   сам (штатное поведение, не трогаем).
+5. **Крафт композита за верстаком** (гарантированно виден в книге рецептов):
+   data/cbccontraptiondamage/recipe/copmositearmor_craft.json -
+   crafting_shapeless 4x s_a_b:steelblock + 3x tfmg:heavy_plate ->
+   s_a_b:copmositearmor (1.21.1: папка "recipe" в единственном числе,
+   result с ключом "id"). Create compacting-рецепт оставлен рядом
+   (copmositearmor.json). У SAB собственного рецепта композита НЕТ вовсе
+   (проверено grep по data/ sab.jar) - потому он и не крафтился.
