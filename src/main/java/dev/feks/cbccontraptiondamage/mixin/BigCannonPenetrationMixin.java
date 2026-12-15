@@ -3,6 +3,7 @@ package dev.feks.cbccontraptiondamage.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.feks.cbccontraptiondamage.ArmorTiers;
+import dev.feks.cbccontraptiondamage.DiagLog;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Explosion;
@@ -69,31 +70,44 @@ public abstract class BigCannonPenetrationMixin {
             ProjectileContext projectileContext, BlockState enclosingState, BlockHitResult blockHitResult) {
         BlockArmorPropertiesProvider real = original.call(state);
         int tier = ArmorTiers.tierOf(state);
-        if (tier <= 0)
+        if (tier <= 0) {
+            DiagLog.kineticUnknownInPlot(state, blockHitResult);
             return real;
+        }
         if (projectileContext == null || projectileContext.projectile == null)
             return real;
         int column = ArmorTiers.columnOf(projectileContext.projectile);
-        if (column == ArmorTiers.COL_UNGOVERNED)
+        if (column == ArmorTiers.COL_UNGOVERNED) {
+            DiagLog.kinetic(state, tier, column, "UNGOVERNED->vanilla", blockHitResult);
             return real;
+        }
+        BlockArmorPropertiesProvider result;
+        String decision;
         if (column < 0) {
             this.cbccontraptiondamage$stoppedBySableArmor = true;
-            return ArmorTiers.INFINITE_ARMOR;
+            result = ArmorTiers.INFINITE_ARMOR;
+            decision = "STOP(no-column)";
+        } else {
+            if (!this.cbccontraptiondamage$armorDecided) {
+                this.cbccontraptiondamage$armorDecided = true;
+                this.cbccontraptiondamage$armorPenetrating = ((Entity) (Object) this).getRandom().nextFloat()
+                        < ArmorTiers.chance(column, tier);
+                this.cbccontraptiondamage$armorDepthLeft = this.cbccontraptiondamage$armorPenetrating
+                        ? ArmorTiers.depth(column, tier)
+                        : 0;
+            }
+            if (this.cbccontraptiondamage$armorPenetrating && this.cbccontraptiondamage$armorDepthLeft > 0) {
+                this.cbccontraptiondamage$armorDepthLeft--;
+                result = ArmorTiers.ZERO_ARMOR;
+                decision = "PENETRATE depthLeft=" + this.cbccontraptiondamage$armorDepthLeft;
+            } else {
+                this.cbccontraptiondamage$stoppedBySableArmor = true;
+                result = ArmorTiers.INFINITE_ARMOR;
+                decision = "STOP";
+            }
         }
-        if (!this.cbccontraptiondamage$armorDecided) {
-            this.cbccontraptiondamage$armorDecided = true;
-            this.cbccontraptiondamage$armorPenetrating = ((Entity) (Object) this).getRandom().nextFloat()
-                    < ArmorTiers.chance(column, tier);
-            this.cbccontraptiondamage$armorDepthLeft = this.cbccontraptiondamage$armorPenetrating
-                    ? ArmorTiers.depth(column, tier)
-                    : 0;
-        }
-        if (this.cbccontraptiondamage$armorPenetrating && this.cbccontraptiondamage$armorDepthLeft > 0) {
-            this.cbccontraptiondamage$armorDepthLeft--;
-            return ArmorTiers.ZERO_ARMOR;
-        }
-        this.cbccontraptiondamage$stoppedBySableArmor = true;
-        return ArmorTiers.INFINITE_ARMOR;
+        DiagLog.kinetic(state, tier, column, decision, blockHitResult);
+        return result;
     }
 
     /**

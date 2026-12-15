@@ -1,6 +1,7 @@
 package dev.feks.cbccontraptiondamage.mixin;
 
 import dev.feks.cbccontraptiondamage.ArmorTiers;
+import dev.feks.cbccontraptiondamage.DiagLog;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.sublevel.SubLevel;
@@ -59,11 +60,15 @@ public abstract class ExplosionDamageCalculatorMixin {
             return;
         // Фугас: броню взрывом напрямую не ломаем - только накопление (+10% за попадание).
         if (column == ArmorTiers.COL_HE) {
+            DiagLog.explosion(state, tier, column, pos, -1.0F, -1.0, false, "HE-chip-only");
             cir.setReturnValue(Optional.of(ArmorTiers.INFINITE_RESISTANCE));
             return;
         }
         float radius = ArmorTiers.explosionRadius(column, tier);
-        if (this.cbccontraptiondamage$withinRadius(explosion, pos, radius)) {
+        boolean inRadius = this.cbccontraptiondamage$withinRadius(explosion, pos, radius);
+        DiagLog.explosion(state, tier, column, pos, radius,
+                this.cbccontraptiondamage$lastDist, inRadius, "resistance");
+        if (inRadius) {
             cir.setReturnValue(Optional.of(0.0F));
         } else {
             cir.setReturnValue(Optional.of(ArmorTiers.INFINITE_RESISTANCE));
@@ -83,11 +88,15 @@ public abstract class ExplosionDamageCalculatorMixin {
             return;
         // Фугас: броню взрывом напрямую не ломаем - только накопление (+10% за попадание).
         if (column == ArmorTiers.COL_HE) {
+            DiagLog.explosion(state, tier, column, pos, -1.0F, -1.0, false, "HE-chip-only");
             cir.setReturnValue(false);
             return;
         }
         float radius = ArmorTiers.explosionRadius(column, tier);
-        cir.setReturnValue(this.cbccontraptiondamage$withinRadius(explosion, pos, radius));
+        boolean inRadius = this.cbccontraptiondamage$withinRadius(explosion, pos, radius);
+        DiagLog.explosion(state, tier, column, pos, radius,
+                this.cbccontraptiondamage$lastDist, inRadius, "gate");
+        cir.setReturnValue(inRadius);
     }
 
     /**
@@ -96,11 +105,18 @@ public abstract class ExplosionDamageCalculatorMixin {
      * смещением ~0.5 от центра блока), из-за чего соседние блоки при R=1 оказывались на
      * расстоянии ~1.06-1.5 и не ломались.
      */
+    @Unique
+    private double cbccontraptiondamage$lastDist;
+
     private boolean cbccontraptiondamage$withinRadius(Explosion explosion, BlockPos pos, float radius) {
-        if (radius < 1.0F)
+        if (radius < 1.0F) {
+            this.cbccontraptiondamage$lastDist = -1.0;
             return false;
+        }
         Vec3 origin = this.cbccontraptiondamage$origin(explosion, pos);
-        return origin.distanceTo(Vec3.atCenterOf(pos)) <= radius + 1.0E-4;
+        double dist = origin.distanceTo(Vec3.atCenterOf(pos));
+        this.cbccontraptiondamage$lastDist = dist;
+        return dist <= radius + 1.0E-4;
     }
 
     /**
