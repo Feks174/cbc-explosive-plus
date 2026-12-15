@@ -28,7 +28,8 @@ import rbasamoyai.createbigcannons.munitions.big_cannon.solid_shot.SolidShotProj
  *  - ap_shell ("Каморный снаряд") при контакте с тяжёлой бронёй не пробивает её и
  *    производит взрыв радиуса 1 в точке контакта ("в 1 блоке радиуса от себя");
  *  - composite: ap_shell пробивает 1 блок композитной брони, ap_shot ("Сплошной
- *    снаряд") - 2 блока в глубину; дальше - остановка со стандартным сплэшем;
+ *    снаряд") - 2 блока в глубину; solid_shot ("Тяжелый снаряд") НЕ пробивает
+ *    композит (1.16.2) - STOP; дальше - остановка со стандартным сплэшем;
  *  - прочие снаряды и прочая броня - ванильное поведение CBC.
  *
  * Точка входа проверена по исходникам CBC 5.11.7 (GitHub Cannoneers-of-Create):
@@ -77,6 +78,13 @@ public abstract class CannonArmorPenetrationMixin {
         // Каморный снаряд у тяжёлой брони: STOP + взрыв радиуса 1 от себя
         if (self instanceof APShellProjectile && tier == ArmorTiers.Tier.HEAVY) {
             cir.setReturnValue(this.cbccontraptiondamage$stop(self, level, state, blockHitResult, 1.0f, 1.0f, true));
+            return;
+        }
+        // 1.16.2: Тяжелый снаряд (solid_shot) не пробивает композитную броню - STOP.
+        // Без этого правила solid_shot проваливался в ваниль, и та пробивала композит
+        // (copmositearmor: toughness 37, hardness 5 - проходим ванильной формулой).
+        if (self instanceof SolidShotProjectile && tier == ArmorTiers.Tier.COMPOSITE) {
+            cir.setReturnValue(this.cbccontraptiondamage$stop(self, level, state, blockHitResult, 2.0f, 2.0f, false));
             return;
         }
         // Композитная броня: ap_shell - 1 блок, ap_shot - 2 блока в глубину

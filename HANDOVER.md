@@ -207,3 +207,17 @@ calculateBlockPenetration (ветка !blockBroken), поэтому миксин
 
 Релиз 1.16.1: gradle.properties, neoforge.mods.toml, build.yml (артефакт
 cbccontraptiondamage-1.16.1).
+
+---
+
+## 1.16.2: solid_shot не пробивает композит
+
+Репорт пользователя (скриншот с "Тяжелый снаряд"): solid_shot пробивал композитную
+броню. Причина: в CannonArmorPenetrationMixin для solid_shot vs COMPOSITE maxDepth=0
+-> провал в ваниль, а ваниль пробивает copmositearmor (toughness 37, hardness 5).
+Исправление: явное правило solid_shot vs COMPOSITE -> STOP (сплэш 2/2, impactPos,
+как у других STOP). Правила снарядов теперь полные:
+  - solid_shot: НЕ пробивает heavy И composite (STOP);
+  - ap_shell: heavy -> STOP + взрыв радиус 1; composite -> пробивает 1 блок;
+  - ap_shot: composite -> пробивает 2 блока подряд; heavy -> ваниль;
+  - остальные снаряды -> ваниль.
