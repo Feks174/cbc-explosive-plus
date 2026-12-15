@@ -35,6 +35,12 @@ import rbasamoyai.createbigcannons.munitions.big_cannon.solid_shot.SolidShotProj
  * AbstractBigCannonProjectile#calculateBlockPenetration(ProjectileContext, BlockState, BlockHitResult).
  * Инжект HEAD+cancellable, без @Shadow: STOP-репликация массой/взрывом через
  * публичные API (setProjectileMass, indirectArtilleryFire, handleCustomExplosion).
+ * 1.16.1: STOP выставляет impactPos через AbstractCannonProjectileAccessor
+ * (паритет с ванильным заземлением снаряда); защита от NaN при нулевой скорости;
+ * счётчик глубины композита сбрасывается на любом не-композитном блоке.
+ * griefState не проверяется: мод принудительно ставит munitions.damageRestriction=
+ * ALL_DAMAGE (CbcContraptionDamage), а прямая ссылка на CBCCfgMunitions тянет в
+ * компиляцию недоступный catnip ConfigBase (урок CI 1.16.0).
  * Урок 1.12.2: никаких @WrapOperation с неверным числом аргументов.
  * Урок 1.14.3: прямой доступ к блокам только по уже загруженным координатам -
  * здесь состояние блока уже получено вызывающим кодом, чанки гарантированно есть.
@@ -54,16 +60,12 @@ public abstract class CannonArmorPenetrationMixin {
         BlockPos pos = blockHitResult.getBlockPos();
         ArmorTiers.Tier tier = ArmorTiers.tier(state);
 
-        if (tier == ArmorTiers.Tier.NONE) {
-            this.cbccontraptiondamage$compositeDepth = 0;
-            return; // ваниль
-        }
-        // griefState не проверяется: мод принудительно ставит munitions.damageRestriction=ALL_DAMAGE
-        // (CbcContraptionDamage), а прямая ссылка на CBCCfgMunitions тянет в компиляцию
-        // недоступный catnip ConfigBase (урок CI 1.16.0).
+        // 1.16.1: счётчик глубины композита сбрасывается на ЛЮБОМ не-композитном блоке
+        // (раньше стальная броня между композитными не сбрасывала счётчик)
+        if (tier != ArmorTiers.Tier.COMPOSITE) this.cbccontraptiondamage$compositeDepth = 0;
+        if (tier == ArmorTiers.Tier.NONE) return; // ваниль
         boolean unbreakable = state.getDestroySpeed(level, pos) == -1;
         if (unbreakable) {
-            this.cbccontraptiondamage$compositeDepth = 0;
             return; // ваниль: неразрушимое остаётся неразрушимым
         }
 
@@ -89,7 +91,6 @@ public abstract class CannonArmorPenetrationMixin {
                 cir.setReturnValue(this.cbccontraptiondamage$stop(self, level, state, blockHitResult, 2.0f, 2.0f, false));
                 return;
             }
-            this.cbccontraptiondamage$compositeDepth = 0;
         }
     }
 
@@ -100,8 +101,12 @@ public abstract class CannonArmorPenetrationMixin {
         self.setProjectileMass(0);
         Vec3 hitLoc = hit.getLocation();
         Vec3 dir = self.getDeltaMovement();
-        Vec3 loc = atHit ? hitLoc : hitLoc.add(dir.normalize().scale(2));
+        // 1.16.1: защита от normalize() нулевого вектора (NaN-координаты взрыва)
+        Vec3 norm = dir.lengthSqr() > 1.0E-8 ? dir.normalize() : Vec3.ZERO;
+        Vec3 loc = atHit ? hitLoc : hitLoc.add(norm.scale(2));
         if (!level.isClientSide) {
+            // 1.16.1: паритет с ванильным STOP - impactPos заземляет снаряд на блок брони
+            ((AbstractCannonProjectileAccessor) (Object) self).cbccontraptiondamage$setImpactPos(hit.getBlockPos());
             ImpactExplosion explosion = new ImpactExplosion(level, self, self.indirectArtilleryFire(false),
                     loc.x, loc.y, loc.z, power, entityPower, Explosion.BlockInteraction.KEEP);
             CreateBigCannons.handleCustomExplosion(level, explosion);

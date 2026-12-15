@@ -2,12 +2,18 @@ package dev.feks.cbccontraptiondamage;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 1.16.0: классификация блоков брони SAB по шаблонам ID.
- * SAB ("Create: Steel armor blocks") закрытый мод, точные ID не опубликованы,
- * поэтому используются шаблоны, согласованные с пользователем:
+ * 1.16.1: результат классификации зависит только от Block - кэшируется
+ * (ConcurrentHashMap по Block), чтобы не выполнять строковые проверки
+ * и поиск в реестре на каждый блок взрыва/снаряда.
+ * SAB - закрытый мод; шаблоны сверены с jar SAB 1.4.3:
  *  - SAB-пространство: namespace "sab"/"s_a_b" ИЛИ путь содержит "steel";
  *  - COMPOSITE: путь содержит "copmosite" (реальный ID композитной брони SAB 1.4.3 -
  *    s_a_b:copmositearmor, опечатка в самом SAB; проверено по jar SAB 1.4.3)
@@ -21,11 +27,17 @@ public final class ArmorTiers {
 
     public enum Tier { NONE, SAB_ARMOR, HEAVY, COMPOSITE }
 
+    private static final Map<Block, Tier> CACHE = new ConcurrentHashMap<>();
+
     private ArmorTiers() {}
 
     public static Tier tier(BlockState state) {
         if (state == null || state.isAir()) return Tier.NONE;
-        ResourceLocation loc = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        return CACHE.computeIfAbsent(state.getBlock(), ArmorTiers::classify);
+    }
+
+    private static Tier classify(Block block) {
+        ResourceLocation loc = BuiltInRegistries.BLOCK.getKey(block);
         if (loc == null) return Tier.NONE;
         String ns = loc.getNamespace();
         String path = loc.getPath();

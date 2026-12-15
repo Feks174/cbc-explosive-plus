@@ -174,3 +174,36 @@ calculateBlockPenetration (ветка !blockBroken), поэтому миксин
 его через handleCustomExplosion; вызывающий clipAndDamage при PENETRATE блок сам
 НЕ ломает (ломает метод calculateBlockPenetration) - setBlock в миксине обязателен;
 при STOP вызывающий обнуляет скорость и останавливает снаряд сам.
+
+---
+
+## 1.16.1: оптимизация повреждений + аудит багов (следующая сессия)
+
+Аудит всех повреждений (код сверен с декомпилятами CBC 5.11.7 и NeoForge 1.21.1):
+
+1. **ArmorTiers**: кэш ConcurrentHashMap<Block, Tier> - классификация зависит только
+   от блока; строковые проверки и поиск в реестре выполняются 1 раз на блок вместо
+   каждого блока взрыва/попадания.
+2. **TNTArmorBreach**: быстрый путь - 9x hasChunk вокруг центра плот-координат;
+   если чанки плота не загружены (нет Sable-постройки, обычный случай), сканирование
+   729 блоков не выполняется вовсе. Загруженные чанки - в LongOpenHashSet (1 раз),
+   seen - LongOpenHashSet по BlockPos.asLong (было: HashSet<BlockPos> + List.contains).
+   ChunkSource вынесен в локальную переменную. safeState принимает ServerChunkCache.
+3. **CannonArmorPenetrationMixin**:
+   - БАГ: счётчик глубины композита не сбрасывался на стальной/другой SAB-броне между
+     композитными блоками - теперь сбрасывается на любом не-COMPOSITE тире (в начале
+     метода);
+   - БАГ (паритет с ванилью): STOP не выставлял protected impactPos - снаряд не
+     "укладывался" у брони через groundProjectile на следующем тике (ваниль ставит
+     impactPos в ветке STOP calculateBlockPenetration). Добавлен
+     AbstractCannonProjectileAccessor (@Accessor("impactPos"), поле protected в
+     AbstractCannonProjectile, декомпилят ACP.java:153; в tick() impactPos ->
+     CBCCompatTransformers.groundProjectile). Зарегистрирован в mixins.json;
+   - защита от NaN: dir.normalize() нулевого вектора давал бы NaN-координаты взрыва;
+   - setBlock при PENETRATE: флаги 11 (ваниль), не 3.
+4. **CarrierVelocity / SableCarrierVelocity / wreck-разборка**: багов не найдено
+   (рефлексия инициализируется 1 раз, вызовы - только на выстрел, не на тик).
+5. CbcContraptionDamage (конфиг) - без изменений.
+
+Релиз 1.16.1: gradle.properties, neoforge.mods.toml, build.yml (артефакт
+cbccontraptiondamage-1.16.1).
