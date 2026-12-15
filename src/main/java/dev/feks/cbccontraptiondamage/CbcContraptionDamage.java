@@ -15,14 +15,22 @@ import org.slf4j.Logger;
 import java.util.List;
 
 /**
- * Принудительно выставляет настройки Create Big Cannons при каждой загрузке
- * и перезагрузке серверного конфига:
- *  - munitions.damageRestriction = ALL_DAMAGE  (урон по всему)
- *  - cannons.bigCannonRecoilScale = 0          (отдача больших пушек выключена)
- *  - cannons.autocannonRecoilScale = 0         (отдача автопушек выключена)
- * Плюс добавляет урон контрапшенам (Sable-физика) через mixin'ы:
- *  - сплэш-урон от взрывов рядом (vanilla Explosion.finalizeExplosion);
- *  - урон при прямом попадании снаряда (CBC SableCompat.impactContraption).
+ * 1.15.0: ВСЕ кастомные изменения повреждений (таблица пробития брони SAB, чипы фугаса,
+ * радиусные проходы, перенос сплэша) УДАЛЕНЫ - урон везде ванильный CBC + Sable.
+ * Мод делает только:
+ *  1) Принудительно выставляет настройки Create Big Cannons при каждой загрузке
+ *     и перезагрузке серверного конфига:
+ *      - munitions.damageRestriction = ALL_DAMAGE  (урон по всему, в т.ч. по
+ *        физ-постройкам Sable и штуковинам Create - так урон там равен урону
+ *        по обычным блокам мира);
+ *      - cannons.bigCannonRecoilScale = 0          (отдача больших пушек выключена);
+ *      - cannons.autocannonRecoilScale = 0         (отдача автопушек выключена).
+ *  2) Наследование скорости снарядами от носителя (CarrierVelocity,
+ *     MountedBigCannon/AutocannonContraptionMixin).
+ *  3) Разборка wreck'ов гаечным ключом (WreckDisassembly).
+ * Ванильные CBC/Sable сами корректно считают урон по физ-постройкам: Sable хранит
+ * блоки в plot-координатах того же мира, отдаёт их через хуки ServerChunkCache и
+ * пере-проигрывает лучи взрывов с тем же vanilla damageCalculator.
  * Оригинальный jar CBC не изменяется.
  */
 @Mod(CbcContraptionDamage.MOD_ID)

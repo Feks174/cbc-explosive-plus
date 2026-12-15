@@ -4,9 +4,9 @@ license="MIT"
 
 [[mods]]
 modId="cbccontraptiondamage"
-version="1.14.5"
+version="1.15.0"
 displayName="CBC Contraption Damage"
-description='''Adds damage to Sable-physical contraptions from Create Big Cannons: splash damage from nearby explosions and block damage on direct projectile impact. Also forces CBC combat defaults (damageRestriction=ALL_DAMAGE, cannon recoil disabled). The original CBC jar stays untouched.'''
+description='''Makes Create Big Cannons damage work equally on Sable-physical builds and Create contraptions, exactly by standard CBC rules: forces CBC server config damageRestriction=ALL_DAMAGE and disables cannon recoil. Projectiles inherit carrier velocity. Wrench disassembly of wrecks. No custom damage tables - vanilla CBC/Sable damage only.'''
 
 [[dependencies.cbccontraptiondamage]]
     modId="neoforge"

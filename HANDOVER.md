@@ -1,0 +1,102 @@
+# Отчёт для продолжения работы (handover) — cbccontraptiondamage
+
+Дата: сессия после версии 1.14.5. Версия **1.15.0** — точка отката.
+
+## 1. Текущее состояние мода (1.15.0)
+
+**Решение пользователя:** все кастомные изменения повреждений ОТМЕНЕНЫ. Урон повсюду —
+стандартный CBC + Sable (ваниль). Таблица пробития брони SAB (3 матрицы шанс/глубина/радиус
+14×6 из xlsx, 1.13.0–1.14.5) полностью удалена.
+
+Мод теперь делает только три вещи:
+
+1. **Принудительный серверный конфиг CBC** (`CbcContraptionDamage.java`, на Loading/Reloading):
+   - `munitions.damageRestriction = ALL_DAMAGE` — урон работает везде, в т.ч. по физ-постройкам
+     Sable и штуковинам Create (это и есть «приравнивание» к обычным блокам);
+   - `cannons.bigCannonRecoilScale = 0`, `cannons.autocannonRecoilScale = 0` (отдача выключена).
+2. **Наследование скорости снарядами от носителя** (`CarrierVelocity`, `SableCarrierVelocity`,
+   `MountedBigCannonContraptionMixin` — fireShot/actuallyFireDropMortar,
+   `MountedAutocannonContraptionMixin` — fireShot; @WrapOperation на addFreshEntity).
+3. **Разборка wreck'ов гаечным ключом** (`WreckDisassembly` + `WreckDisassemblePayload` +
+   client `ContraptionWrenchClientMixin`):Create'овский disassemble(), при неудаче —
+   принудительный фолбэк (блоки в мир). Критерий: isStalled() или контрапшен с air от взрывов.
+
+Оставшиеся миксины (mixins.json): MountedBigCannonContraptionMixin,
+MountedAutocannonContraptionMixin (common), ContraptionWrenchClientMixin (client).
+Все @WrapOperation с receiver: `original.call(level, projectile)` — НЕ повторять краш
+1.12.2 (IncorrectArgumentCountException при первом выстреле).
+
+## 2. Почему откатили (история баг-репортов 1.14.x)
+
+- 1.14.0–1.14.2: таблица работала в мире, но по репортам правились механики (сплэш за бронёй,
+  радиусы ТНТ, сеточная метрика).
+- 1.14.3: краш/зависание — наш код читал блоки на plot-координатах (~20 млн) без чанков →
+  синхронная генерация чанков → Aquifer AIOOBE. Урок: ЛЮБОЙ доступ к блокам по plot-коордам
+  только через guard `level.getChunkSource().hasChunk(x>>4, z>>4)`.
+- 1.14.4: Sable пере-проигрывает лучи взрывов в plot-координатах через тот же damageCalculator;
+  исправлен пересчёт центра взрыва (`subLevel.logicalPose().transformPositionInverse(world)`
+  → plot-space; проверено по исходникам Sable 2.0.6: pose = plot→world, inverse = world→plot).
+- 1.14.5 (диагностика): репорт «фугас пробивал 3+ слоя тяжёлой брони без взрыва». Полный
+  статический разбор показал: по коду таблицы это невозможно (t5 vs HE: шанс 0.05, глубина 1;
+  ни один столбец не даёт 3+ слоя по t5). Все ID тяжёлой брони SAB 1.4.3 содержат `hardsteel`
+  → tier 5 определяется верно. Причина не установлена (подозрения: старый jar, тихий провал
+  @WrapOperation c require=0, неверный блок в панели). Диалог с пользователем прерван
+  решением откатить всё к ваниле — баг стал неактуален (это ванильное поведение CBC).
+
+## 3. Техническая база (проверено по декомпилятам CBC 5.11.7 и Sable 2.0.6)
+
+- **Sable:** блоки физ-построек лежат в том же ServerLevel на plot-координатах (~20 млн).
+  Хуки `ServerChunkCacheMixin` отдают plot-чанки без генерации (getChunkNow/getChunkFutureMainThread/
+  hasChunk/getVisibleChunkIfPresent...). `SubLevel.getLevel()` → родительский уровень.
+  `logicalPose()` = pose plot→world; `transformPositionInverse(world)` → plot.
+  `clip_overwrite.BlockGetterMixin` пере-проигрывает лучи в plot-space и возвращает BlockHitResult
+  в plot-координатах (location и blockPos). `getContaining(level, pos)` ждёт PLOT-координаты.
+  `explosion.ExplosionMixin` пере-проигрывает лучи взрывов с тем же damageCalculator.
+- **CBC кинетика:** `AbstractCannonProjectile.clipAndDamage` → `level().clip(...)` (Sable-clip) →
+  `state = level().getChunkAt(blockResult.getBlockPos())` → `calculateBlockPenetration(projCtx,
+  state, blockResult)`; точка для @WrapOperation — статический
+  `BlockArmorPropertiesHandler.getProperties(state)` в `AbstractBigCannonProjectile`.
+  PENETRATE = setBlock(AIR)+полёт дальше; STOP = сплэш `ImpactExplosion` на
+  `spallLoc = hitLoc + vel.norm()*2` (2 блока ЗА бронёй — ваниль). Взрыватель: `onClip` →
+  `detonate(ctx.getDetonationPositionForClip())`, `onImpact` → `detonate(hitResult.getLocation())`;
+  без взрывателя снаряд — чистая кинетика, взрыва не будет вообще (canDetonate=false).
+- **Ванильные взрывы:** лучи достают ~4.8 блока (16 сэмплов × 0.3) при любом радиусе.
+
+## 4. Инфраструктура (важно!)
+
+- Сборка ТОЛЬКО через CI: GitHub Actions, артефакты на странице прогона. Зависимости
+  скачиваются curl'ом в libs/ (create 6.0.10, CBC 5.11.7, sable 2.0.6, sable-companion 1.6.0,
+  ritchiesprojectilelib 2.1.2) + compileOnly в build.gradle.
+- Push БЕЗ git remote: `git -C /workspace/cbccontraptiondamage -c credential.helper='!gh auth
+  git-credential' push https://github.com/Feks174/cbc-explosive-plus.git main`
+- Релиз = bump в 3 файлах: `gradle.properties` (mod_version), `neoforge.mods.toml` (version),
+  `.github/workflows/build.yml` (имя артефакта).
+- CI: `gh run list --repo Feks174/cbc-explosive-plus --limit 1 --json databaseId` →
+  `gh run watch <id> --exit-status` → `gh run view <id> --log-failed` → артефакты через
+  `gh api .../actions/runs/<id>/artifacts`.
+- Sandbox: периодически сбрасывается; re-clone: `gh repo clone Feks174/cbc-explosive-plus
+  /workspace/cbccontraptiondamage -- --depth 1`. CFR: `/tmp/tools/cfr.jar` + JRE
+  `/tmp/tools/jdk-21.0.13.1+2-jre/bin/java` (перекачать при сбросе). Jar-ы: CBC
+  `https://cdn.modrinth.com/data/GWp4jCJj/versions/bOiDu0LS/createbigcannons-5.11.7%2Bmc.1.21.1.jar`,
+  SAB `.../VwYIUgbk/versions/BuGLo3zw/s_a_b-1.4.3-neoforge-1.21.1.jar`, rpl `.../B3pb093D/versions/hZ6B2Z0x/...`,
+  sable `.../T9PomCSv/versions/...sable-neoforge-1.21.1-2.0.6.jar`.
+- Java-код: write_file в `.new_Имя.java` + mv; `search_replace` надёжен; heredoc с `at = @At(...)`
+  блокируется фильтром. Ответы пользователю — только на русском.
+
+## 5. Прочие проекты пользователя (Feks174)
+
+- **bntfix** (`Feks174/BNB-fix`, 1.0.22): готов + unified-сборка (BnT CE 3.1.0 patched +
+  Tracks+ 1.0.6b7 patched + bntfix в одном jar). Ждёт финального теста. Патчи: вырезание
+  конфликтных mixin'ов из tracks.mixins.json (WheelMount*), блокировка 7 предметов tracks:*,
+  heap-хинт в логе.
+- **vestcrafts** (`Feks174/vesta_crafts`, 1.3.2): готов.
+- **cbccombatsettings**: готов локально `/workspace/cbccombatsettings`, ждёт имени репозитория.
+- Прочее: trackstweaks, cbccompactmountfix, copycatscrashfix, tracksframes — ждут теста.
+- Память ПК пользователя: советовать 12288 МБ + G1-флаги (сейчас выделено 16384, при меньшем
+  падает FPS; RTX 3070, Ryzen 5 2600, 32 ГБ).
+
+## 6. Если пользователь захочет вернуть таблицу
+
+Вся логика есть в git-истории этого репо до коммита 1.15.0 включительно (матрицы — в
+`ArmorTiers.java` на теге 1.14.4/1.14.5, координатные фиксы — в ExplosionDamageCalculatorMixin
+и ContraptionDamageHandler 1.14.4). Точки входа для повторного внедрения описаны в §3.
