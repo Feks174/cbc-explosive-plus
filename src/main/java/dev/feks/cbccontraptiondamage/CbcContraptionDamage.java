@@ -39,6 +39,7 @@ public final class CbcContraptionDamage {
         modEventBus.addListener(this::onReloading);
         modEventBus.addListener(this::registerPayloads);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ExplosionArmorHandler::onDetonate);
+        NeoForge.EVENT_BUS.addListener(TntFallGuard::onEntityTick);
         NeoForge.EVENT_BUS.addListener((ServerAboutToStartEvent event) -> ExplosionOverhaulCompat.apply());
     }
 

@@ -17,12 +17,15 @@ import net.neoforged.neoforge.event.level.ExplosionEvent;
 import java.util.List;
 
 /**
- * Правила взрывов против брони (1.17.2):
+ * Правила взрывов против брони (1.18.0):
  *
- *  - ТНТ / ТНТ-вагонетка ("динамит"): броня (кроме композитной) ломается В ПРЯМУЮ
- *    в сфере диаметром 2 блока (радиус 1) от центра взрыва; броня дальше диаметра 2
- *    и композитная броня защищаются (удаляются из списка разрушений взрыва), прочие
- *    блоки разрушаются ванильным конвейером (равносильный урон);
+ *  - ТНТ / ТНТ-вагонетка ("динамит", оба полностью равнозначны) ломают броню
+ *    ПО ФОРМАМ от центра взрыва (запрос 1.18.0):
+ *      * крест 1 блока (6 соседних блоков)  - тяжёлая броня (hardsteel);
+ *      * куб 1 блока (3x3x3)                - никелевая и двуслойная броня;
+ *      * куб 2 блока (5x5x5)                - мешок с песком, лёгкая, средняя;
+ *      * композитная броня (и незерит/незер-сталь) - не разрушается вообще;
+ *    прочие (не броневые) блоки разрушаются ванильным конвейером в радиусе взрыва;
  *  - все прочие взрывы ("снаряды как бомбы"): обычный урон по постройкам,
  *    взрывом не разрушается только композитная броня.
  *
@@ -32,10 +35,7 @@ import java.util.List;
  * прочностью). Поэтому для каждой постройки, чья мировая рамка пересекает сферу
  * взрыва (Sable.HELPER.getAllIntersecting), центр переводится в плот-пространство
  * (logicalPose.transformPositionInverse) и разрушение выполняется В ПЛОТ-ПРОСТРАНСТВЕ
- * по тем же правилам (plotBlast):
- *  - динамит: броня кроме композитной - в диаметре 2 от центра, прочие блоки -
- *    в радиусе взрыва;
- *  - снаряды-бомбы: всё кроме композитной брони в радиусе взрева.
+ * по тем же правилам (plotBlast).
  *
  * Совместимость с Explosion Overhaul (0.2.3.0): источники наших взрывов
  * переведены в его режим VANILLA (ExplosionOverhaulCompat), он не трогает
@@ -47,8 +47,6 @@ import java.util.List;
  */
 public final class ExplosionArmorHandler {
 
-    /** Диаметр пробития динамитом: 2 блока => радиус 1. */
-    private static final double BREACH_RADIUS_SQR = 1.0;
     /** Ограничение радиуса разрушения в плот-пространстве (защита от гигантских сфер). */
     private static final double MAX_PLOT_RADIUS = 16.0;
 
@@ -66,12 +64,12 @@ public final class ExplosionArmorHandler {
         if (!toBlow.isEmpty()) {
             ServerChunkCache chunks = slevel.getChunkSource();
             if (tnt) {
-                // Защита: композит - всегда; прочая броня - за пределами диаметра 2
+                BlockPos center = BlockPos.containing(explosion.center());
                 toBlow.removeIf(p -> {
-                    ArmorTiers.Tier tier = ArmorTiers.tier(safeState(chunks, p));
-                    if (tier == ArmorTiers.Tier.NONE) return false;
-                    if (tier == ArmorTiers.Tier.COMPOSITE) return true;
-                    return p.distToCenterSqr(explosion.center()) > BREACH_RADIUS_SQR;
+                    ArmorTiers.Blast b = ArmorTiers.blast(safeState(chunks, p));
+                    if (b == ArmorTiers.Blast.NONE) return false;
+                    if (b == ArmorTiers.Blast.COMPOSITE) return true;
+                    return !tntDestroys(b, p, center);
                 });
             } else {
                 // снаряды-бомбы и прочие взрывы: не разрушается только композитная броня
@@ -80,26 +78,53 @@ public final class ExplosionArmorHandler {
         }
 
         if (tnt) {
-            // Прямое пробитие брони в мире (страховка на случай очищенного EO toBlow)
+            // Прямое разрушение брони по формам в мире (страховка на очищенный EO toBlow)
             breach(slevel, explosion.center());
         }
         // Физичные постройки: разрушение блоков корабля в плот-пространстве
         plotBlast(slevel, explosion.center(), explosion.radius(), tnt);
     }
 
-    /** Прямое пробитие брони (кроме композитной) в сфере радиуса 1 в мире. */
+    /**
+     * Форма разрушения брони динамитом от центра (запрос 1.18.0):
+     * CROSS - манхэттен 1 (6 соседей), CUBE1 - чебышёв 1 (3x3x3),
+     * CUBE2 - чебышёв 2 (5x5x5). Формы вложены: крест - подмножество куба 1,
+     * куб 1 - подмножество куба 2.
+     */
+    private static boolean tntDestroys(ArmorTiers.Blast b, BlockPos p, BlockPos center) {
+        int dx = Math.abs(p.getX() - center.getX());
+        int dy = Math.abs(p.getY() - center.getY());
+        int dz = Math.abs(p.getZ() - center.getZ());
+        return switch (b) {
+            case CROSS -> dx + dy + dz == 1;
+            case CUBE1 -> dx <= 1 && dy <= 1 && dz <= 1;
+            case CUBE2 -> dx <= 2 && dy <= 2 && dz <= 2;
+            default -> false;
+        };
+    }
+
+    /** Прямое разрушение брони динамитом по формам в мире (радиус сканирования 2). */
     private static void breach(ServerLevel level, Vec3 center) {
         ServerChunkCache chunks = level.getChunkSource();
-        BlockPos centerPos = new BlockPos(Mth.floor(center.x), Mth.floor(center.y), Mth.floor(center.z));
-        destroyArmorInSphere(level, chunks, centerPos, true);
+        BlockPos centerPos = BlockPos.containing(center);
+        for (int dx = -2; dx <= 2; ++dx) {
+            for (int dy = -2; dy <= 2; ++dy) {
+                for (int dz = -2; dz <= 2; ++dz) {
+                    BlockPos pos = centerPos.offset(dx, dy, dz);
+                    if (!chunks.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) continue;
+                    ArmorTiers.Blast b = ArmorTiers.blast(level.getBlockState(pos));
+                    if (b == ArmorTiers.Blast.NONE || b == ArmorTiers.Blast.COMPOSITE) continue;
+                    if (tntDestroys(b, pos, centerPos)) level.destroyBlock(pos, true);
+                }
+            }
+        }
     }
 
     /**
      * Разрушение блоков физ-построек в плот-пространстве (ванильный взрыв их
      * не разрушает). Для каждого плота в сфере взрыва:
-     *  - tnt: броня кроме композитной - только в диаметре 2 от центра,
-     *    прочие блоки - в радиусе взрыва;
-     *  - не tnt: всё кроме композитной брони в радиусе взрыва.
+     *  - динамит: броня - по формам (tntDestroys), прочие блоки - в радиусе взрыва;
+     *  - снаряды-бомбы: всё кроме композитной брони в радиусе взрыва.
      */
     private static void plotBlast(ServerLevel level, Vec3 worldCenter, double radius, boolean tnt) {
         double r = Math.min(radius, MAX_PLOT_RADIUS);
@@ -118,26 +143,19 @@ public final class ExplosionArmorHandler {
                         if (!chunks.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) continue;
                         BlockState state = level.getBlockState(pos);
                         if (state.isAir()) continue;
-                        ArmorTiers.Tier tier = ArmorTiers.tier(state);
-                        if (tier == ArmorTiers.Tier.COMPOSITE) continue;
-                        if (tnt && tier != ArmorTiers.Tier.NONE && distSqr > BREACH_RADIUS_SQR) continue;
-                        level.destroyBlock(pos, true);
+                        if (tnt) {
+                            ArmorTiers.Blast b = ArmorTiers.blast(state);
+                            if (b == ArmorTiers.Blast.COMPOSITE) continue;
+                            if (b != ArmorTiers.Blast.NONE) {
+                                if (tntDestroys(b, pos, center)) level.destroyBlock(pos, true);
+                            } else {
+                                level.destroyBlock(pos, true);
+                            }
+                        } else {
+                            if (ArmorTiers.tier(state) == ArmorTiers.Tier.COMPOSITE) continue;
+                            level.destroyBlock(pos, true);
+                        }
                     }
-                }
-            }
-        }
-    }
-
-    private static void destroyArmorInSphere(ServerLevel level, ServerChunkCache chunks, BlockPos center, boolean drops) {
-        for (int dx = -1; dx <= 1; ++dx) {
-            for (int dy = -1; dy <= 1; ++dy) {
-                for (int dz = -1; dz <= 1; ++dz) {
-                    if (dx * dx + dy * dy + dz * dz > BREACH_RADIUS_SQR) continue;
-                    BlockPos pos = center.offset(dx, dy, dz);
-                    if (!chunks.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) continue;
-                    ArmorTiers.Tier tier = ArmorTiers.tier(level.getBlockState(pos));
-                    if (tier == ArmorTiers.Tier.NONE || tier == ArmorTiers.Tier.COMPOSITE) continue;
-                    level.destroyBlock(pos, drops);
                 }
             }
         }
