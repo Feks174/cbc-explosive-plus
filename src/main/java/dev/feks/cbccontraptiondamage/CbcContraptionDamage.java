@@ -31,7 +31,7 @@ import java.util.List;
 public final class CbcContraptionDamage {
 
     public static final String MOD_ID = "cbccontraptiondamage";
-    private static final Logger LOGGER = LogUtils.getLogger();
+    static final Logger LOGGER = LogUtils.getLogger();
     private static final String TARGET_MOD = "createbigcannons";
 
     public CbcContraptionDamage(IEventBus modEventBus, ModContainer modContainer) {
