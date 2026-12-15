@@ -2,6 +2,7 @@ package dev.feks.cbccontraptiondamage;
 
 import com.electronwill.nightconfig.core.Config;
 import com.mojang.logging.LogUtils;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -9,6 +10,7 @@ import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import org.slf4j.Logger;
@@ -19,8 +21,11 @@ import java.util.List;
  * 1.15.0: конфиг CBC (ALL_DAMAGE, отдача 0), наследование скорости носителя,
  * разборка wreck'ов.
  * 1.16.0: правила снарядов против SAB-брони (CannonArmorPenetrationMixin) и
- * пробитие ТНТ/ТНТ-вагонеток через всю SAB-броню кроме композитной (TNTArmorBreach,
- * ExplosionEvent.Detonate). Оригинальный jar CBC не изменяется.
+ * пробитие ТНТ/ТНТ-вагонеток через всю SAB-броню кроме композитной.
+ * 1.17.0: переработка взрывов против брони (ExplosionArmorHandler, приоритет
+ * LOWEST): динамит ломает броню кроме композитной в диаметре 2 блоков (мир + плот
+ * Sable), прочие взрывы (снаряды-бомбы) броню не разрушают; совместимость с
+ * Explosion Overhaul (ExplosionOverhaulCompat, инжекция в DestroyingBlacklist).
  */
 @Mod(CbcContraptionDamage.MOD_ID)
 public final class CbcContraptionDamage {
@@ -33,7 +38,8 @@ public final class CbcContraptionDamage {
         modEventBus.addListener(this::onLoading);
         modEventBus.addListener(this::onReloading);
         modEventBus.addListener(this::registerPayloads);
-        NeoForge.EVENT_BUS.addListener(TNTArmorBreach::onDetonate);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ExplosionArmorHandler::onDetonate);
+        NeoForge.EVENT_BUS.addListener((ServerAboutToStartEvent event) -> ExplosionOverhaulCompat.apply());
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent event) {

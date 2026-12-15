@@ -18,6 +18,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *  - COMPOSITE: путь содержит "copmosite" (реальный ID композитной брони SAB 1.4.3 -
  *    s_a_b:copmositearmor, опечатка в самом SAB; проверено по jar SAB 1.4.3)
  *    или "composite" (на случай исправления в будущих версиях SAB);
+ *    1.17.0: также createbigcannons:nethersteel_block и minecraft:netherite_block
+ *    (приравнены к композитной брони по прочности и свойствам - запрос 1.17.0);
  *  - HEAVY: путь содержит "hardsteel" (подтверждено по jar SAB 1.4.3: блоки тяжёлой
  *    брони = hardsteelblock и цветные варианты) или "nickel" (s_a_b:nickelalloysteel,
  *    никелевая броня приравнена к тяжёлой по свойствам - запрос 1.16.0 п.7);
@@ -42,8 +44,10 @@ public final class ArmorTiers {
         String ns = loc.getNamespace();
         String path = loc.getPath();
         boolean sab = ns.equals("sab") || ns.equals("s_a_b");
-        if (!sab && !path.contains("steel")) return Tier.NONE;
+        if (!sab && !path.contains("steel") && !path.contains("netherite")) return Tier.NONE;
         if (path.contains("copmosite") || path.contains("composite")) return Tier.COMPOSITE;
+        if (ns.equals("createbigcannons") && path.equals("nethersteel_block")) return Tier.COMPOSITE;
+        if (ns.equals("minecraft") && path.equals("netherite_block")) return Tier.COMPOSITE;
         if (path.contains("hardsteel") || path.contains("hard_steel") || path.contains("nickel")) return Tier.HEAVY;
         return sab ? Tier.SAB_ARMOR : Tier.NONE;
     }

@@ -221,3 +221,48 @@ cbccontraptiondamage-1.16.1).
   - ap_shell: heavy -> STOP + взрыв радиус 1; composite -> пробивает 1 блок;
   - ap_shot: composite -> пробивает 2 блока подряд; heavy -> ваниль;
   - остальные снаряды -> ваниль.
+
+---
+
+## 1.17.0: правила взрывов против брони (запрос 5 пунктами)
+
+1. **Динамит (ТНТ/вагонетка)**: броня кроме композитной ломается В ПРЯМУЮ
+   (destroyBlock, с дропом в мире / без дропа в плот-пространстве) в сфере радиуса 1
+   (диаметр 2 блока) от центра взрыва - в мире и в плот-пространстве Sable (штуковины
+   CBC добиваются своим конвейером через damageRestriction=ALL_DAMAGE; у Create 6.0.10
+   НЕТ конвейера разрушения блоков собранных штуковин от ванильных взрывов - проверено
+   по jar Create). Броня дальше диаметра 2 и композит удаляются из toBlow (защита).
+2. **Снаряды-бомбы**: все НЕ-ТНТ взрывы (снаряды CBC, бомбы Sable, криперы) не
+   разрушают броню вообще (tier != NONE удаляется из toBlow) - урон броне только
+   прямым попаданием по правилам тиров. Это и есть фикс "урона офизиченных снарядов
+   как бомб".
+3. **Explosion Overhaul 0.2.3.0** (есть у пользователя!): его Detonate-обработчик
+   (ServerExplosionHandler) ПЕРЕСТРАИВАЕТ список разрушений (при async-кратерах -
+   очищает и разрушает блоки сам). Решения:
+   - наш слушатель Detonate теперь EventPriority.LOWEST (работает после EO, NORMAL);
+   - пробитие динамитом - напрямую destroyBlock, не через toBlow;
+   - ExplosionOverhaulCompat: рефлексией добавляем ВСЮ нашу броню в приватный
+     ExplosionOverhaul.EXPLOSION_BLACKLIST (тот же список, что наполняется из
+     config/explosionoverhaul/DestroyingBlacklist.json) на ServerAboutToStartEvent -
+     кратеры EO не разрушают броню.
+   - EO пропускает CBC-взрывы с radius <= 2 (наш взрыв каморника у тяжёлой брони
+     не трогается) - проверено по декомпиляту EO.
+4. **Незерит + незер-сталь = композит**: ArmorTiers - minecraft:netherite_block и
+   createbigcannons:nethersteel_block -> COMPOSITE (тир: правила снарядов как у
+   композита + иммунитет к взрывам/динамиту); свойства CBC block_armor: файлы
+   data/minecraft/block_armor/netherite_block.json и
+   data/createbigcannons/block_armor/nethersteel_block.json = {toughness:37,hardness:5}
+   (ровно как data/s_a_b/block_armor/copmositearmor.json из SAB). Проверено по
+   декомпиляту CBC BlockArmorPropertiesHandler: SimpleJsonResourceReloadListener("block_armor")
+   читает ВСЕ namespace, ключ файла = registry key блока; тег-файлы - paths "tags/...".
+5. **Никель = двуслойная броня по прочности**: data/s_a_b/block_armor/nickelalloysteel.json
+   теперь {toughness:22,hardness:1} (двуслойная в CBC получает FALLBACK:
+   toughness = explosionResistance блока = 22 (strength(28,22) из класса
+   DoublesteelblockBlock), hardness = 1.0). Тир никеля остался HEAVY (правила снарядов
+   прежние); НО: у никеля ванильная прочность блока 69/45 - сильнее всех - она не
+   меняется (MCreator-блок, менялся бы миксином в SAB; по запросу менялась "прочность"
+   в смысле CBC-свойств).
+6. **Переименование (ru)**: "Броневой стальной блок" -> "Блок средней брони" (61 ключ),
+   "Двойной стальной броневой блок" -> "Блок двуслойной брони" (61 ключ).
+7. TNTArmorBreach.java удалён, вместо него ExplosionArmorHandler (то же событие,
+   новая логика); CbcContraptionDamage регистрирует LOWEST + ServerAboutToStartEvent.
