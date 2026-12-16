@@ -11,6 +11,6 @@
     { "item": "tfmg:heavy_plate" }
   ],
   "results": [
-    { "item": "s_a_b:copmositearmor" }
+    { "id": "s_a_b:copmositearmor", "count": 1 }
   ]
 }

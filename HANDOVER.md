@@ -372,3 +372,15 @@ cbccontraptiondamage-1.16.1).
    в верх твёрдого блока (коллизия потеряна), сущность поднимается на верх
    блока и гасится вертикальная скорость. Не триггерится на стоянии, рельсах,
    стенах (см. javadoc).
+
+## 1.18.1 (фикс парсинга compacting-рецепта)
+
+В latest.log пользователя: RecipeManager "Parsing error loading recipe
+cbccontraptiondamage:copmositearmor" - JsonParseException "No key amount /
+No key id in MapLike[{\"item\":\"s_a_b:copmositearmor\"}]". Create 6.0.10
+(проверено по constant pool ProcessingOutput.CODEC) читает результат
+обрабатывающих рецептов как ItemStack-кодек 1.21 (ключ "id" + "count"),
+а не как ваниль-рецепты ("item"). Фикс: результат compacting-рецепта =
+{"id": "s_a_b:copmositearmor", "count": 1}. Shapeless-крафт и block_armor
+файлы парсятся без ошибок (в логе их нет). Остальные 19 битых рецептов
+в логе - чужие моды (sab_tfmg_compat, tfmg), не наши.
