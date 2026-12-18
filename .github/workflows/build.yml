@@ -10,7 +10,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4: actions/checkout@v4
+        with:
+          repository: Feks174/cbc-explosive-plus
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
